@@ -1,5 +1,7 @@
 // AI Agent 决策轨迹采集（供 /ai/dashboard 调试面板使用）。
 // 只存内存环形缓冲，不落盘、不持久化；不记录任何密钥。
+import type { RoundMetrics } from "./metrics.ts";
+
 export type TraceEventType =
   | "system" | "user" | "turn" | "assistant" | "tool_call" | "tool_result"
   | "final" | "error" | "mock";
@@ -45,6 +47,7 @@ export interface DecisionTrace {
   events: TraceEvent[];
   actions?: Array<{ seq: number; tool: string; actor: number; id: string; reasoning: string }>;
   intent?: string;
+  metrics?: RoundMetrics;
 }
 
 export interface TraceSummary {
@@ -59,6 +62,7 @@ export interface TraceSummary {
   tool_calls?: number;
   events: number;
   intent?: string;
+  metrics?: RoundMetrics;
 }
 
 function summarize(t: DecisionTrace): TraceSummary {
@@ -74,6 +78,7 @@ function summarize(t: DecisionTrace): TraceSummary {
     tool_calls: t.budget_used?.tool_calls,
     events: t.events.length,
     intent: t.intent,
+    metrics: t.metrics,
   };
 }
 

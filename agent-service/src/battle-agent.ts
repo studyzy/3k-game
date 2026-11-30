@@ -342,6 +342,7 @@ export async function tickBattle(
 
     const outcome = await promptWithTimeout(agent, userMessage, TICK_TIMEOUT_MS);
     if (outcome.kind === "timeout") {
+      session.timeouts += 1;
       const plan = emptyPlan();
       session.lastPlan = plan;
       // provider 不响应 abort：这一拍的 agent 已经不可再用，结束会话让下一拍回 410，
@@ -394,6 +395,8 @@ export async function tickBattle(
       }
     }
 
+    session.rejected += rejected.length;
+
     // validateBattlePlan 已按码点截断 memory(120) / reasoning(200)，这里不再切，
     // 二次 slice 会把 emoji 的代理对切成半个。
     if (plan.memory && plan.memory.trim() !== "") session.memory = plan.memory.trim();
@@ -416,6 +419,10 @@ export function endBattle(session: BattleSession): void {
       status: session.endReason === "ended" ? "ok" : "error",
       elapsed_ms: Date.now() - Date.parse(tr.started_at),
       budget_used: { tokens: session.tokens, turns: session.tick, tool_calls: 0 },
+      metrics: {
+        actions: 0, reads: 0, tool_errors: 0, move_stalls: 0,
+        ticks: session.tick, timeouts: session.timeouts, rejected: session.rejected,
+      },
     });
   }
   // 不立即 delete：会话保留 ended 标记，/tick 才能回 410；TTL 到期由 battleStore.prune() 清理。

@@ -15,6 +15,7 @@ import { buildTools, ACT_TOOL_NAMES, READ_TOOL_NAMES, type LiveState } from "./t
 import { turnStore, sessionStore, type TurnSession } from "./session.ts";
 import { createCustomRuntime } from "./llm.ts";
 import { traceStore, traceTools, type DecisionTrace } from "./trace.ts";
+import { metricsFromTrace } from "./metrics.ts";
 
 export class ServiceError extends Error {
   public status: number;
@@ -699,6 +700,16 @@ async function piTurn(
   });
 
   await agent.prompt(tr.user_message);
+
+  // 回合级指标：动作/只读/失败/移动停滞从 trace 推导，机动力取回合末 live.units。
+  const mine = live.units.filter(
+    (u) => u.vstate === req.controlled_vstate_id && u.disabled !== true,
+  );
+  tr.metrics = {
+    ...metricsFromTrace(tr),
+    ap_left: mine.reduce((s, u) => s + Number(u.ap ?? 0), 0),
+    ap_total: mine.reduce((s, u) => s + Number(u.ap_max ?? 0), 0),
+  };
 
   // loop 自然结束但没调 end：这是失败路径（模型既没动作也没 end），
   // 必须让 Godot 走回退，而不是假装回合正常结束。

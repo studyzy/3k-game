@@ -28,6 +28,10 @@ export class BattleSession {
 
   memory = "";
   tokens = 0;
+  /** 超时（模型 20s 内没回）拍数，回合指标用。 */
+  timeouts = 0;
+  /** 被校验拒绝的条目数（非法命令/计策），回合指标用。 */
+  rejected = 0;
   lastPlan: BattlePlan | null = null;
   lastPlanResult: BattleLastPlan | null = null;
 
