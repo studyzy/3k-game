@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { apLeftOf, apTotalOf, metricsFromTrace } from "../src/metrics.ts";
 import type { DecisionTrace } from "../src/trace.ts";
+import { READ_TOOL_NAMES } from "../src/tools.ts";
 
 function fakeTrace(events: any[], actions: any[] = []): DecisionTrace {
   return {
@@ -41,6 +42,27 @@ test("机动力合计只算我方且排除 disabled", () => {
   ];
   assert.equal(apLeftOf(withDisabled, 1), 3);
   assert.equal(apTotalOf(withDisabled, 1), 18);
+});
+
+test("机动力字段是脏值时跳过该字段，不污染合计", () => {
+  const units: Array<Record<string, unknown>> = [
+    { vstate: 1, ap: 3, ap_max: 10 },
+    { vstate: 1, ap: "abc", ap_max: 8 },
+    // ap 字段改名成 apMax：读不到就不能凭空多算
+    { vstate: 1, ap: 4, apMax: 99 },
+  ];
+  assert.equal(apLeftOf(units, 1), 7);
+  assert.equal(apTotalOf(units, 1), 18);
+});
+
+test("只读工具清单与 tools.ts 单一来源一致（不含不存在的工具）", () => {
+  assert.ok((READ_TOOL_NAMES as readonly string[]).includes("estimate_stratagem"));
+  assert.ok(!(READ_TOOL_NAMES as readonly string[]).includes("estimate_attack"));
+  const m = metricsFromTrace(fakeTrace([
+    { seq: 1, at_ms: 0, type: "tool_call", tool: "estimate_moves" },
+    { seq: 2, at_ms: 0, type: "tool_call", tool: "estimate_attack" },
+  ]));
+  assert.equal(m.reads, 1);
 });
 
 test("未移动也算停滞；非移动工具不计", () => {

@@ -705,11 +705,12 @@ async function piTurn(
   await agent.prompt(tr.user_message);
 
   // 回合级指标：动作/只读/失败/移动停滞从 trace 推导，ap_left 取回合末、ap_total 取回合初快照。
-  tr.metrics = {
-    ...metricsFromTrace(tr),
-    ap_left: apLeftOf(live.units, req.controlled_vstate_id),
-    ap_total: apBudget,
-  };
+  // ap_total 为 0 说明字段读坏了或全军没有上限，写进 trace 只会误导排查。
+  tr.metrics = metricsFromTrace(tr);
+  if (apBudget > 0) {
+    tr.metrics.ap_left = apLeftOf(live.units, req.controlled_vstate_id);
+    tr.metrics.ap_total = apBudget;
+  }
 
   // loop 自然结束但没调 end：这是失败路径（模型既没动作也没 end），
   // 必须让 Godot 走回退，而不是假装回合正常结束。

@@ -569,3 +569,32 @@ test("SYSTEM_PROMPT 结构与易错规则锚点", async () => {
   assert.match(SYSTEM_PROMPT, /宁可少放一次计，也要站好位/);
 });
 
+
+test("ap_total 取回合初快照：回合中上限被削减不影响合计", async () => {
+  // sampleRequest 我方（vstate 2）：#12 ap_max 19 + #13 ap_max 19 = 38
+  const baseline = sampleRequest();
+  const expected = 19 + 19;
+  const { session } = openWith((ctx) => {
+    if (ctx.callIndex === 0) return toolCallMove();
+    return calls(toolCall("end", { reason: "动完" }));
+  });
+
+  const a1 = await takeAction(session);
+  assert.equal(a1.type, "action");
+  // 回执里把 #12 的上限砍 5，模拟回合中上限被削减（合计变 33）
+  const shrunk = baseline.units.map((u) => (u.id === 12 ? { ...u, ap_max: 14 } : u));
+  session.submitResult(a1.action.seq, {
+    ...toolResult(a1.action.seq, a1.action.action, shrunk),
+  });
+
+  const done = await takeAction(session);
+  assert.equal(done.type, "end");
+
+  const trace = traceStore.list(1)[0];
+  const tr = traceStore.get(trace.id)!;
+  // 等 trace.metrics 落定（end 返回后才写指标）
+  for (let i = 0; i < 50 && !tr.metrics; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(tr.metrics, "回合 trace 应带指标");
+  assert.equal(tr.metrics!.ap_total, expected, "ap_total 必须是回合初快照，不受回合中上限削减影响");
+});
+

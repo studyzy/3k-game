@@ -1,5 +1,6 @@
 // 回合级指标：只从 trace 事件推导，纯函数、无 IO。
 import type { DecisionTrace } from "./trace.ts";
+import { READ_TOOL_NAMES } from "./tools.ts";
 
 export interface RoundMetrics {
   /** 成功交给 Godot 执行的动作数。 */
@@ -22,10 +23,8 @@ export interface RoundMetrics {
   rejected?: number;
 }
 
-const READ_TOOLS = new Set([
-  "list_legal_actions", "inspect_unit", "inspect_economy",
-  "estimate_stratagem", "estimate_move", "estimate_moves", "estimate_attack",
-]);
+// 只读工具清单以 tools.ts 的 READ_TOOL_NAMES 为唯一真相源，避免两套定义漂移。
+const READ_TOOLS = new Set<string>(READ_TOOL_NAMES);
 
 type Unit = Record<string, unknown>;
 
@@ -33,14 +32,20 @@ function mineOf(units: Unit[], controlledId: number): Unit[] {
   return units.filter((u) => u.vstate === controlledId && u.disabled !== true);
 }
 
+/** 取有限数值，脏值（NaN/Infinity/字段缺失）返回 0 并跳过，避免污染合计。 */
+function finiteOr0(v: unknown): number {
+  const n = Number(v ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /** 我方当前剩余机动力合计（排除 disabled）。 */
 export function apLeftOf(units: Unit[], controlledId: number): number {
-  return mineOf(units, controlledId).reduce((s, u) => s + Number(u.ap ?? 0), 0);
+  return mineOf(units, controlledId).reduce((s, u) => s + finiteOr0(u.ap), 0);
 }
 
 /** 我方机动力上限合计（排除 disabled）。 */
 export function apTotalOf(units: Unit[], controlledId: number): number {
-  return mineOf(units, controlledId).reduce((s, u) => s + Number(u.ap_max ?? 0), 0);
+  return mineOf(units, controlledId).reduce((s, u) => s + finiteOr0(u.ap_max), 0);
 }
 
 export function metricsFromTrace(tr: DecisionTrace): RoundMetrics {
@@ -51,6 +56,7 @@ export function metricsFromTrace(tr: DecisionTrace): RoundMetrics {
     if (e.type === "tool_call" && typeof e.tool === "string" && READ_TOOLS.has(e.tool)) reads++;
     if (e.type === "tool_result" && e.ok === false) tool_errors++;
     if (e.type === "tool_result" && (e.tool === "move" || e.tool === "move_to")) {
+      // 文案锚点与 War_AI_behavior_llm.gd 的 _walk_finish/_move_stepwise 联动，改文案需同步这里。
       const text = String(e.text ?? "");
       if (text.includes("未移动") || text.includes("提前停下")) move_stalls++;
     }
