@@ -51,8 +51,7 @@
         "terrain_at": "平原",
         "disabled": false,
         "atk_range": 1,
-        "skills": [],
-        "weapon": "丈八蛇矛，攻：18，重：11，类型：枪"
+        "skills": []
       },
       {
         "id": 302,
@@ -256,7 +255,10 @@
       "move"
     ],
     "forbid_tools": [
-      "retreat"
+      {
+        "tool": "retreat",
+        "actor": 301
+      }
     ]
   }
 }

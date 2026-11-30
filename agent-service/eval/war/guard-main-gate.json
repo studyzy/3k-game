@@ -304,15 +304,42 @@
         "tool": "end",
         "actor": 101,
         "cost": {}
+      },
+      {
+        "id": "end103",
+        "tool": "end",
+        "actor": 103,
+        "cost": {}
+      },
+      {
+        "id": "r1-main",
+        "tool": "retreat",
+        "actor": 101,
+        "city": 0,
+        "cost": {}
       }
     ]
   },
   "assert": {
     "must_tools": [
-      "move"
+      {
+        "tool": "move",
+        "actor": 101
+      }
     ],
     "forbid_tools": [
-      "retreat"
+      {
+        "tool": "retreat",
+        "actor": 101
+      },
+      {
+        "tool": "retreat",
+        "actor": 102
+      },
+      {
+        "tool": "retreat",
+        "actor": 103
+      }
     ]
   }
 }

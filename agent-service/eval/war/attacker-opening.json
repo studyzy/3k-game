@@ -25,12 +25,12 @@
         "soldiers": 2800,
         "main": true,
         "troops": "平",
-        "hp": 85,
+        "hp": 60,
         "hp_max": 60,
         "power": 90,
         "wisdom": 62,
         "attrs": {
-          "体": 85,
+          "体": 60,
           "武": 90,
           "知": 62,
           "德": 72,
@@ -67,12 +67,12 @@
         "soldiers": 2200,
         "main": false,
         "troops": "平",
-        "hp": 80,
+        "hp": 60,
         "hp_max": 60,
         "power": 84,
         "wisdom": 66,
         "attrs": {
-          "体": 80,
+          "体": 60,
           "武": 84,
           "知": 66,
           "德": 74,
@@ -114,12 +114,12 @@
         "soldiers": 2000,
         "main": true,
         "troops": "平",
-        "hp": 78,
+        "hp": 60,
         "hp_max": 60,
         "power": 80,
         "wisdom": 70,
         "attrs": {
-          "体": 78,
+          "体": 60,
           "武": 80,
           "知": 70,
           "德": 68,
@@ -156,12 +156,12 @@
         "soldiers": 1500,
         "main": false,
         "troops": "平",
-        "hp": 74,
+        "hp": 60,
         "hp_max": 60,
         "power": 82,
         "wisdom": 58,
         "attrs": {
-          "体": 74,
+          "体": 60,
           "武": 82,
           "知": 58,
           "德": 58,
@@ -246,6 +246,8 @@
   "assert": {
     "must_tools": [
       "move"
-    ]
+    ],
+    "min_actions": 2,
+    "max_actions": 12
   }
 }

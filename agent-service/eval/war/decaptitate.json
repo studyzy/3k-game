@@ -19,7 +19,7 @@
           12,
           9
         ],
-        "ap": 20,
+        "ap": 19,
         "ap_max": 19,
         "poker": 3,
         "soldiers": 2200,
@@ -239,7 +239,10 @@
   },
   "assert": {
     "must_tools": [
-      "attack"
+      {
+        "tool": "attack",
+        "target": 801
+      }
     ]
   }
 }
