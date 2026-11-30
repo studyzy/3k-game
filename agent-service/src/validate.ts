@@ -73,6 +73,9 @@ export function validateTurnRequest(body: unknown): TurnRequest {
   if (body.campaign_key !== undefined && typeof body.campaign_key !== "string") {
     throw new ValidationError("bad_schema", "campaign_key must be a string");
   }
+  if (typeof body.campaign_key === "string" && body.campaign_key.length > 128) {
+    throw new ValidationError("bad_schema", "campaign_key too long");
+  }
   if (body.side !== undefined && body.side !== "attacker" && body.side !== "defender") {
     throw new ValidationError("bad_schema", "side must be attacker|defender");
   }

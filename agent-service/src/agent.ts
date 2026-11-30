@@ -50,7 +50,7 @@ export const SYSTEM_PROMPT = [
   "6. 所有武将都安排完、或确实没有能改变结局的动作时，调用 end。",
   "",
   "## 攻方手册",
-  "- 主攻门 = 简报「可达」里我方门需机最小的门；同格数时选「城门」守将最少的。每回合重算，不沿用上回合结论。",
+  "- 主攻门 = 简报「可达」里我方「需天」最小的门；同天数时选「城门」守将最少的。每回合重算，不沿用上回合结论。",
   "- 开局 3 天内不主动站上城门格：先在门外 4~6 格用计削兵，等条件触发。",
   "- 推进条件（满足其一才逼近破门）：敌总兵力 ≤ 开场兵力 × 60%；目标城门耐久 ≤ 30；剩余天数 ≤ 5。",
   "- 斩首优先：敌主将 hp ≤ 50，且我方有 2 人本回合能贴到他 → 先杀主将，再谈破门。",
@@ -59,7 +59,7 @@ export const SYSTEM_PROMPT = [
   "",
   "## 守方手册",
   "- 太守府是即时判负点，优先级高于守门、高于用计：回合结束前必须有人站在府格上，或贴在相邻格卡位。",
-  "- 主攻门 = 简报「威胁」里「到最近门需机」最小的敌将指向的门。对照「可达」里我方到该门的门需机与剩机，判断谁先到。",
+  "- 主攻门 = 简报「威胁」里「到最近门需天」最小的那个敌将的「最近门」。对照「可达」里我方到该门的「需天」：我方 ≤ 敌方就去，晚 1 天也必须去。",
   "- 我方到门天数 ≤ 敌方 → 去；晚 1 天也必须去（敌人到门后还要打赢白兵战才进得来）；晚 2 天以上才放弃该门、改守府。",
   "- 已经站在非主攻门的城门格上 → 立刻改走主攻门。守在错误的门等于没守。",
   "- 「本回合到不了」不是不出发的理由：本回合就走能走的那一段，分两天走完全正常。",
@@ -91,7 +91,7 @@ export const SYSTEM_PROMPT = [
   "- 撤退条件：兵力 ≤200，或体力 ≤15 且已受伤；被围困不可撤。主将撤退＝直接判负。",
   "",
   "## 字段速查",
-  "- 简报：兵力{我,敌,我兵数,敌兵数,比}；粮{我粮,我日耗,我可撑天,剩余天,敌粮,敌日耗,敌可撑天}；城门[{格,耐久,守将}]；可达[{将,剩机,门需机[]}]（门需机顺序与城门一致）；威胁[{将,可打我[],下轮机,到最近门需机}]。",
+  "- 简报：兵力{我,敌,我兵数,敌兵数,比}；粮{我粮,我日耗,我可撑天,剩余天,敌粮,敌日耗,敌可撑天}；城门[{格,耐久,守将}]；可达[{将,剩机,门:[{格,需机,需天}]}]（需天=全程机动力÷每日上限，0=已在该门，-1=无路）；威胁[{将,可打我[],下轮机,最近门,到最近门需机,到最近门需天}]。",
   "- units[]：id,name,vstate,pos,main,ap,ap_max,poker,soldiers,troops,hp,hp_max,power,wisdom,attrs,level,equips,status,terrain_at,disabled,skills[{name,ap_cost}],atk_range。",
   "- 本轮次：day、max_days（攻方超时判负）、main_city_pos（太守府坐标）、controlled_vstate_id、diffculities。",
   "- terrain 只列非平原格 [x,y,地形名]；没列出的都是平原；「不可进入」永远不能走。",
@@ -351,6 +351,11 @@ function readToolProgress(tool: string, args: unknown): string {
     case "list_legal_actions": return "查看合法动作";
     case "estimate_stratagem": return `预估用计 ${a.skill ?? "?"}：武将 #${a.actor ?? "?"} → #${a.target ?? "?"}`;
     case "estimate_moves": return `批量预估算路：${Array.isArray(a.actors) ? a.actors.length : 0} 名武将`;
+    case "estimate_attack": return `预估白兵战 #${a.actor ?? "?"} → #${a.target ?? "?"}`;
+    case "estimate_move": {
+      const to = Array.isArray(a.to) && Array.isArray(a.to[0]) ? a.to[0] : [];
+      return `预估算路 #${a.actor ?? "?"} → [${to.join(",")}]`;
+    }
     case "inspect_unit": return `查看武将 #${a.id ?? "?"}`;
     default: return `查看 ${tool}`;
   }

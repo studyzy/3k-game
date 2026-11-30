@@ -52,6 +52,8 @@ test("工具注册表：7 只读 + 5 动作 + end，共 13 个；无 read/write/
   };
   const { tools } = buildTools(live, session, budgetFor(3));
   assert.deepEqual(tools.map((t) => t.name), [...TOOL_NAMES]);
+  // 数量断言：只读/动作清单任一处漏登记都会让 max_tool_calls 预算口径失真。
+  assert.equal(tools.length, READ_TOOL_NAMES.length + ACT_TOOL_NAMES.length + 1, "工具总数 = 只读 + 动作 + end");
   for (const forbidden of ["read", "write", "edit", "bash", "submit_plan"]) {
     assert.ok(!tools.some((t) => t.name === forbidden), `工具表不得包含 ${forbidden}`);
   }
@@ -650,7 +652,7 @@ test("SYSTEM_PROMPT 结构与易错规则锚点", async () => {
   assert.match(SYSTEM_PROMPT, /\【模式:斩首\|强攻\|磨盘\|守府\】/);
   assert.match(SYSTEM_PROMPT, /除工具参数里的 reasoning 外/);
   // 简报字段名必须与 WarBriefing.gd 一致（模型照着查）
-  for (const key of ["我粮", "我可撑天", "敌可撑天", "门需机", "到最近门需机", "耐久", "守将"]) {
+  for (const key of ["我粮", "我可撑天", "敌可撑天", "需天", "最近门", "耐久", "守将"]) {
     assert.ok(SYSTEM_PROMPT.includes(key), `简报字段 ${key} 未在提示词中说明`);
   }
 });
