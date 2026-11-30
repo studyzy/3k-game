@@ -580,63 +580,60 @@ test("SYSTEM_PROMPT 结构与易错规则锚点", async () => {
   const { SYSTEM_PROMPT } = await import("../src/agent.ts");
   // trace.test 依赖这句判定「这是战争提示词」
   assert.match(SYSTEM_PROMPT, /战场指挥官/);
-  // 计策射程逐计不同，6 只是上限；模型看不到射程字段，必须查 legal_actions
+  // 数字来源统一：简报 + 只读工具，禁止自己心算（旧版最大的坑）
+  assert.match(SYSTEM_PROMPT, /不要自己心算/);
+  assert.match(SYSTEM_PROMPT, /开场简报/);
+  // 移动改由引擎寻路，模型不再给 path
+  assert.match(SYSTEM_PROMPT, /move_to/);
+  assert.match(SYSTEM_PROMPT, /不要自己规划 path/);
+  // 打不打 / 用不用计都先走只读预估
+  assert.match(SYSTEM_PROMPT, /estimate_attack/);
+  assert.match(SYSTEM_PROMPT, /estimate_stratagem/);
+  // 计策射程逐计不同，6 只是上限（旧版曾写成一律 6）
   assert.match(SYSTEM_PROMPT, /射程因计而异/);
-  assert.match(SYSTEM_PROMPT, /按动作结果里带回的合法动作确认/);
-  // 城墙街区隔墙打不到（IWar_Attack 排除 + 城墙阻断路径），不能建议「远程隔墙消耗」
+  // 城墙街区隔墙打不到，不能建议「远程隔墙消耗」
   assert.doesNotMatch(SYSTEM_PROMPT, /远程隔墙消耗/);
-  // 守方站城格会被强制转弓、锁「守城门」阵（clBattleFight._get_special_units_transforms）
+  assert.match(SYSTEM_PROMPT, /城墙阻断/);
+  // 守方站城格会被强制转弓、锁「守城门」阵
   assert.match(SYSTEM_PROMPT, /强制当弓箭手/);
   assert.match(SYSTEM_PROMPT, /守城门/);
-  // 城墙格之间不连通，不能建议沿城墙横移
-  assert.doesNotMatch(SYSTEM_PROMPT, /沿城墙横移消耗/);
+  // 城墙格之间不连通
   assert.match(SYSTEM_PROMPT, /不要指望「沿城墙横移」/);
-  // 城门耐久等不可观测字段不得写进判定条件
-  assert.match(SYSTEM_PROMPT, /看不到城门耐久/);
-  assert.doesNotMatch(SYSTEM_PROMPT, /城门耐久跌破/);
-  // 攻方推进只按可观测状态触发
+  // 城门耐久现在由简报给，不能再写「看不到」
+  assert.doesNotMatch(SYSTEM_PROMPT, /看不到城门耐久/);
+  assert.match(SYSTEM_PROMPT, /城门耐久/);
+  // 攻方推进必须有量化触发
   assert.match(SYSTEM_PROMPT, /开场兵力 × 60%/);
-  // reasoning 是工具必填参数，不能与「不要输出额外解释」混为一谈
-  assert.match(SYSTEM_PROMPT, /\【模式:斩首\|强攻\|磨盘\】/);
-  assert.match(SYSTEM_PROMPT, /除工具参数里的 reasoning 外/);
-  // 守方：主攻门判定 + 守府优先于守门 + 进城后留一人堵门
-  assert.match(SYSTEM_PROMPT, /算主攻门/);
-  assert.match(SYSTEM_PROMPT, /太守府的绝对优先级/);
-  assert.match(SYSTEM_PROMPT, /只守主攻门/);
+  // 守府优先于守门；破门后留一人堵门
+  assert.match(SYSTEM_PROMPT, /太守府是即时判负点/);
   assert.match(SYSTEM_PROMPT, /留 1 个有兵的武将堵住那扇门/);
-  assert.match(SYSTEM_PROMPT, /站在太守府\*\*相邻格\*\*/);
-  // 站位是收益而不是「移动铺垫」；走不到就别走
+  assert.match(SYSTEM_PROMPT, /太守府相邻格/);
+  // 站位是收益而不是「移动铺垫」；走不到也要先走一段
   assert.match(SYSTEM_PROMPT, /站位本身就是收益，不是「移动铺垫」/);
-  assert.match(SYSTEM_PROMPT, /不代表不该去/);
   assert.match(SYSTEM_PROMPT, /本回合就走能走的那一段/);
-  // 主攻门按公式判定
-  assert.match(SYSTEM_PROMPT, /第一步：算主攻门 \+ 算「谁先到」/);
-  assert.match(SYSTEM_PROMPT, /estimate_move/);
-  assert.match(SYSTEM_PROMPT, /每回合都要重算，不许沿用上回合结论/);
-  assert.match(SYSTEM_PROMPT, /站在非主攻门的城门格上不算守好/);
-  // 已经站在错误的城门上也要改走主攻门；本回合到不了不是不出发的理由
-  assert.match(SYSTEM_PROMPT, /立刻改走主攻门/);
-  assert.match(SYSTEM_PROMPT, /「本回合到不了」从来不是不出发的理由/);
   assert.match(SYSTEM_PROMPT, /晚 1 天也必须去/);
-  // 「不够」只表示本回合走不到，不是不用去；按天数比谁先到
-  assert.match(SYSTEM_PROMPT, /比天数，不比单回合/);
-  assert.match(SYSTEM_PROMPT, /「不够」不是「不用去」/);
-  assert.match(SYSTEM_PROMPT, /分两天走完全正常/);
-  // 站门必须是本格：斜邻/门前平地白兵战不生成城门单位
+  // 主攻门按简报重算，不许沿用上回合
+  assert.match(SYSTEM_PROMPT, /每回合重算，不沿用上回合结论/);
+  assert.match(SYSTEM_PROMPT, /立刻改走主攻门/);
+  // 站门必须是本格：斜邻 / 门前平地不生成城门单位
   assert.match(SYSTEM_PROMPT, /必须是 terrain_at 为「城门」的那一格/);
-  assert.match(SYSTEM_PROMPT, /斜着相邻、隔一格、站在门前平地上/);
-  // 主将可临时让开太守府（build_layer 独立判定，与地形无关）
-  assert.match(SYSTEM_PROMPT, /太守府格可以被临时让开/);
-  assert.match(SYSTEM_PROMPT, /先挪开一格/);
-  // 可达路线，不按直线格数
-  assert.match(SYSTEM_PROMPT, /别心算直线格数/);
-  // 判敌情用批量预估一次算完，不许挨个调 estimate_move
-  assert.match(SYSTEM_PROMPT, /判敌情用 estimate_moves 一次算完/);
-  assert.match(SYSTEM_PROMPT, /estimate_moves\(actors=\[全部敌将\], to=\[全部城门格\]\)/);
-  assert.match(SYSTEM_PROMPT, /移动被挡就重算/);
-  // 预判下一轮贴上来就先占位
-  assert.match(SYSTEM_PROMPT, /预判下一轮 → 本回合先把位置占好/);
-  assert.match(SYSTEM_PROMPT, /宁可少放一次计，也要站好位/);
+  // 主将可临时让开太守府
+  assert.match(SYSTEM_PROMPT, /临时让开一格/);
+  // 余力用计铁律仍保留（AP 不结转）
+  assert.match(SYSTEM_PROMPT, /余力用计铁律/);
+  assert.match(SYSTEM_PROMPT, /不结转/);
+  // 定止与用计互耗：先伤害计、最后上定止
+  assert.match(SYSTEM_PROMPT, /定止与用计互耗/);
+  // 两条判负红线
+  assert.match(SYSTEM_PROMPT, /主将撤退＝直接判负/);
+  assert.match(SYSTEM_PROMPT, /粮尽即判负/);
+  // reasoning 是工具必填参数，不能与「不要输出额外解释」混为一谈
+  assert.match(SYSTEM_PROMPT, /\【模式:斩首\|强攻\|磨盘\|守府\】/);
+  assert.match(SYSTEM_PROMPT, /除工具参数里的 reasoning 外/);
+  // 简报字段名必须与 WarBriefing.gd 一致（模型照着查）
+  for (const key of ["我粮", "我可撑天", "敌可撑天", "门需机", "到最近门需机", "耐久", "守将"]) {
+    assert.ok(SYSTEM_PROMPT.includes(key), `简报字段 ${key} 未在提示词中说明`);
+  }
 });
 
 
