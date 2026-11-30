@@ -128,6 +128,11 @@ export class TurnSession {
     return this.ask({ id: ++this.askSeq, kind: "estimate_stratagem", actor, target, skill });
   }
 
+  /** 只读：预估一次白兵战（战力比、地形、可否攻击）；不消耗机动力、不推进战局。 */
+  askAttack(actor: number, target: number): Promise<Record<string, unknown>> {
+    return this.ask({ id: ++this.askSeq, kind: "estimate_attack", actor, target });
+  }
+
   /**
    * 只读查询：某个武将走到（多个）目标点的最少格数/机动力/最短路径。
    * free=true 表示只算「理论上几天能到」：忽略其他武将的阻挡（远处敌将现在挡路，

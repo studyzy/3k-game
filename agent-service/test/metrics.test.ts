@@ -57,12 +57,12 @@ test("机动力字段是脏值时跳过该字段，不污染合计", () => {
 
 test("只读工具清单与 tools.ts 单一来源一致（不含不存在的工具）", () => {
   assert.ok((READ_TOOL_NAMES as readonly string[]).includes("estimate_stratagem"));
-  assert.ok(!(READ_TOOL_NAMES as readonly string[]).includes("estimate_attack"));
+  assert.ok((READ_TOOL_NAMES as readonly string[]).includes("estimate_attack"));
   const m = metricsFromTrace(fakeTrace([
     { seq: 1, at_ms: 0, type: "tool_call", tool: "estimate_moves" },
     { seq: 2, at_ms: 0, type: "tool_call", tool: "estimate_attack" },
   ]));
-  assert.equal(m.reads, 1);
+  assert.equal(m.reads, 2);
 });
 
 test("未移动也算停滞；非移动工具不计", () => {

@@ -42,7 +42,7 @@ async function takeAction(session: TurnSession, waitMs = 3000) {
 
 test.beforeEach(fresh);
 
-test("工具注册表：6 只读 + 5 动作 + end，共 12 个；无 read/write/edit/bash", () => {
+test("工具注册表：7 只读 + 5 动作 + end，共 13 个；无 read/write/edit/bash", () => {
   const req = sampleRequest();
   const session = new TurnSession("t", req, GODOT_IDLE_TIMEOUT_MS);
   const live = {
@@ -547,6 +547,26 @@ test("estimate_stratagem：响应后到的回答也能对上（earlyAnswers）",
   session.submitAnswers([{ id: ask.asks[0].id, data: { ok: true, rate: 65, raw_rate: 60 } }]);
   const data = await pending;
   assert.equal(data.rate, 65);
+});
+
+test("estimate_attack 走 ask 通道且不占动作预算", async () => {
+  const { session } = openWith((ctx) => {
+    if (ctx.callIndex === 0) return calls(toolCall("estimate_attack", { actor: 12, target: 31 }));
+    return calls(toolCall("end", { reason: "看完" }));
+  });
+  let ask: any = null;
+  for (let i = 0; i < 10; i++) {
+    const r = await session.nextAction(3000);
+    if (r.type === "ask") { ask = r.asks[0]; break; }
+    assert.equal(r.type, "progress", `期望 ask，实际 ${JSON.stringify(r)}`);
+  }
+  assert.ok(ask, "未收到白兵战预估查询");
+  assert.equal(ask.kind, "estimate_attack");
+  assert.equal(ask.actor, 12);
+  assert.equal(ask.target, 31);
+  session.submitAnswers([{ id: ask.id, data: { ok: true, summary: "优势" } }]);
+  const end = await takeAction(session);
+  assert.equal(end.type, "end");
 });
 
 test("estimate_stratagem 不占动作预算（只读）", async () => {

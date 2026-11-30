@@ -99,11 +99,13 @@ export interface ToolResultPayload {
  * 在 pending 响应里以 ask 形式下发，Godot 算完 POST 回 /estimate。
  *   - estimate_stratagem：大战场计策（actor 对 target 用 skill）
  *   - estimate_move：大战场行军（actor 走到 to，可一次给多个目标点）
+ *   - estimate_attack：白兵战（actor 打 target 的战力比/地形/可否攻击）
  *   - estimate_tactic：白兵战战术（只用 tactic 名，施计者固定为我方主将）
  */
 export type RandomAsk =
   | { id: number; kind: "estimate_stratagem"; actor: number; target: number; skill: string }
   | { id: number; kind: "estimate_move"; actor: number; to: Array<[number, number]>; free?: boolean }
+  | { id: number; kind: "estimate_attack"; actor: number; target: number }
   | { id: number; kind: "estimate_tactic"; tactic: string };
 
 /** Godot 对只读查询的回答（结构由 Godot 的 StratagemProjection 给出）。 */

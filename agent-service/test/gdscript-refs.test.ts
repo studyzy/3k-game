@@ -16,6 +16,7 @@ const NEW_FILES = [
   "StateProjection.gd",
   "ActionValidator.gd",
   "War_AI_behavior_llm.gd",
+  "AttackProjection.gd",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

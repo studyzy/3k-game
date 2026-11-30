@@ -390,6 +390,33 @@ export function buildTools(
     },
   };
 
+  // 只读：白兵战预估（我方武将打目标武将），复用引擎战力公式，不调 battle_init / get_attack_ap。
+  const estimate_attack: AgentTool<any> = {
+    name: "estimate_attack",
+    label: "预估白兵战",
+    description: [
+      "只读：预估我方武将攻击目标武将的白兵战（不消耗机动力、不推进战局）。",
+      "返回：可否攻击（距离/攻击距离/剩余机动力）、开战地形、双方士气/战术/兵力/武/体，",
+      "以及战力比与档位（碾压≥2 / 优势≥1.3 / 均势 / 劣势≤0.77 / 危险≤0.5）。",
+      "数值按引擎公式估算，未计装备与技能加成；决定「打不打」前先调它，不要自己心算。",
+    ].join(""),
+    parameters: {
+      type: "object",
+      properties: {
+        actor: { type: "number", description: "我方武将 id" },
+        target: { type: "number", description: "目标武将 id" },
+      },
+      required: ["actor", "target"],
+      additionalProperties: false,
+    },
+    execute: async (_id, params) => {
+      const data = await session.askAttack(Number(params.actor), Number(params.target));
+      const text = typeof data.summary === "string" ? data.summary : "";
+      if (text === "") return result(data, { ok: data.ok === true });
+      return result(text, { ok: data.ok === true });
+    },
+  };
+
   // ---------------- 动作工具：交给 Godot 执行，await 结果 ----------------
   /**
    * 执行一个动作：
@@ -601,7 +628,7 @@ export function buildTools(
   return {
     tools: [
       list_legal_actions, inspect_unit, inspect_economy, estimate_stratagem, estimate_move, estimate_moves,
-      move, move_to, attack, stratagem, retreat, end,
+      estimate_attack, move, move_to, attack, stratagem, retreat, end,
     ],
     state,
   };
@@ -609,7 +636,7 @@ export function buildTools(
 
 export const TOOL_NAMES = [
   "list_legal_actions", "inspect_unit", "inspect_economy", "estimate_stratagem", "estimate_move",
-  "estimate_moves", "move", "move_to", "attack", "stratagem", "retreat", "end",
+  "estimate_moves", "estimate_attack", "move", "move_to", "attack", "stratagem", "retreat", "end",
 ] as const;
 
 /** 会交给 Godot 执行的工具（不含 end）。 */
@@ -618,5 +645,5 @@ export const ACT_TOOL_NAMES = ["move", "move_to", "attack", "stratagem", "retrea
 /** 只读侦察工具：查询当前状态，不推进战局，不占 max_tool_calls 预算。 */
 export const READ_TOOL_NAMES = [
   "list_legal_actions", "inspect_unit", "inspect_economy", "estimate_stratagem", "estimate_move",
-  "estimate_moves",
+  "estimate_moves", "estimate_attack",
 ] as const;

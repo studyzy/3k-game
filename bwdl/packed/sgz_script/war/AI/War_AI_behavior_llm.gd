@@ -26,6 +26,7 @@ var _validator = null
 var _http = null
 var _fallback_wab = null
 var _estimator = null
+var _attack_projection = null
 
 var _session_id: String = ""
 var _pending: Array = []          # 已执行尚未回传结果的 [(seq, ok, outcome)]
@@ -51,6 +52,8 @@ func _ensure_helpers() -> void:
 		_http = Global.load_script(DataManager.mod_path + "sgz_script/war/AI/AIHttpClient.gd")
 	if _estimator == null:
 		_estimator = Global.load_script(DataManager.mod_path + "sgz_script/war/AI/StratagemProjection.gd")
+	if _attack_projection == null:
+		_attack_projection = Global.load_script(DataManager.mod_path + "sgz_script/war/AI/AttackProjection.gd")
 	return
 
 func _base_url() -> String:
@@ -280,6 +283,8 @@ func _answer_asks(asks, sid: String) -> bool:
 			)
 		elif kind == "estimate_move":
 			summary = _estimate_move_summary(int(q.get("actor", - 1)), q.get("to", []), bool(q.get("free", false)))
+		elif kind == "estimate_attack":
+			summary = _estimate_attack_summary(int(q.get("actor", - 1)), int(q.get("target", - 1)))
 		answers.append({"id": int(q.get("id", 0)), "data": {"ok": summary != "预估失败", "summary": summary}})
 	if answers.empty():
 		DataManager.ai_debug_log("ASK abort: no answers built", true)
@@ -290,6 +295,16 @@ func _answer_asks(asks, sid: String) -> bool:
 # 用计预估的文字结论（给模型看）：命中率 + 中计后的结果，不夹带原始 JSON 明细。
 func _estimate_summary(actorId: int, targetId: int, skill: String) -> String:
 	var res = _estimator.estimate(actorId, targetId, skill)
+	if typeof(res) != TYPE_DICTIONARY:
+		return "预估失败"
+	var text = str(res.get("summary", ""))
+	if text == "":
+		return "预估失败"
+	return text
+
+# 白兵战预估的文字结论（给模型看）：可否攻击 + 开战地形 + 双方战力/士气/战术，只读不推进战局。
+func _estimate_attack_summary(actorId: int, targetId: int) -> String:
+	var res = _attack_projection.estimate(actorId, targetId)
 	if typeof(res) != TYPE_DICTIONARY:
 		return "预估失败"
 	var text = str(res.get("summary", ""))
