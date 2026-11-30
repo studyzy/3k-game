@@ -244,11 +244,45 @@ export interface BattleSnapshotV3 extends Omit<BattleSnapshotV2, "battle_version
   grid?: BattleGrid;
 }
 
+// ---------------------------------------------------------------------------
+// 作战意图 DSL：模型一次输出的不止「这一拍做什么」，还有整体打法与条件触发
+// ---------------------------------------------------------------------------
+
+/** 作战姿态：整体打法，Godot 侧据此影响默认行为（服务端只校验不执行）。 */
+export type BattleStance = "强攻" | "稳守" | "斩首" | "保将";
+
+export type BattleTriggerKind =
+  | "my_main_hp_below" | "enemy_main_hp_below"
+  | "soldier_ratio_below" | "soldier_ratio_above"
+  | "enemy_main_order" | "enemy_main_in_shoot_range"
+  | "enemy_adjacent_main" | "turn_at_least"
+  | "my_status_chaos" | "my_status_allout";
+
+export interface BattleWhen {
+  kind: BattleTriggerKind;
+  /** 阈值：hp/比例/回合数是数字；enemy_main_order 是 前进/待机/后退。 */
+  value?: string | number;
+}
+
+export interface BattleTrigger {
+  when: BattleWhen;
+  orders?: Partial<Record<BattleUnitType, BattleOrder>>;
+  tactic?: string;
+}
+
 export interface BattlePlan {
   orders: Partial<Record<BattleUnitType, BattleOrder>>;
   tactic: string | null;
   memory?: string;
   reasoning?: string;
+  /** 作战姿态（强攻/稳守/斩首/保将）。 */
+  stance?: BattleStance;
+  /** 常驻命令：每拍都按此基线，缺省兵种沿用 orders。 */
+  base_orders?: Partial<Record<BattleUnitType, BattleOrder>>;
+  /** 条件触发：满足 when 时改命令/放计。 */
+  triggers?: BattleTrigger[];
+  /** 计策时机：满足 when 时施放该计。 */
+  tactics?: Array<{ tactic: string; when: BattleWhen }>;
 }
 
 export interface BattleValidationRejected {

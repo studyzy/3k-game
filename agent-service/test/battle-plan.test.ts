@@ -148,6 +148,87 @@ test("超长幻觉计策名在 rejected 里截到 40 字（避免回喂 last_pla
   assert.equal(r.rejected[0].value.length, 40);
 });
 
+test("作战意图 DSL：已知 kind 的 trigger 保留，未知 kind 整条丢弃并记「未知触发」", () => {
+  const r = validateBattlePlan({
+    orders: {},
+    stance: "斩首",
+    triggers: [
+      { when: { kind: "enemy_main_hp_below", value: 50 }, orders: { 弓: "前进" }, tactic: "强弩" },
+      { when: { kind: "made_up_kind" }, orders: { 将: "前进" } },
+    ],
+  }, snapshot());
+  assert.equal(r.plan.stance, "斩首");
+  assert.equal(r.plan.triggers?.length, 1);
+  assert.deepEqual(r.plan.triggers?.[0].when, { kind: "enemy_main_hp_below", value: 50 });
+  assert.deepEqual(r.plan.triggers?.[0].orders, { 弓: "前进" });
+  assert.equal(r.plan.triggers?.[0].tactic, "强弩");
+  assert.equal(r.rejected.length, 1);
+  assert.equal(r.rejected[0].kind, "order");
+  assert.match(r.rejected[0].reason, /未知触发/);
+  assert.equal(r.rejected[0].value, "made_up_kind");
+});
+
+test("base_orders 合并进 plan.orders，并覆盖 orders 里的同名兵种", () => {
+  const r = validateBattlePlan({
+    orders: { 将: "后退", 弓: "前进" },
+    base_orders: { 弓: "待机", 骑: "前进" },
+  }, snapshot({ controlled: { ...snapshot().controlled, units: [
+    ...snapshot().controlled.units,
+    { type: "骑", hp: 200, count: 2, order: "待机", x: 7, y: 5, shoot_range: 0, attack_range: 1, dist_to_other_main: 5, other_main_in_shoot_range: false },
+  ] } }));
+  assert.deepEqual(r.plan.orders, { 将: "后退", 弓: "待机", 骑: "前进" });
+  assert.deepEqual(r.plan.base_orders, { 弓: "待机", 骑: "前进" });
+  assert.equal(r.rejected.length, 0);
+});
+
+test("base_orders 里的已灭兵种被拒，不进 base_orders", () => {
+  const snap = snapshot({ controlled: { ...snapshot().controlled, units: [
+    ...snapshot().controlled.units,
+    { type: "象", hp: 0, count: 0, order: "待机", x: 6, y: 6, shoot_range: 0, attack_range: 1, dist_to_other_main: 6, other_main_in_shoot_range: false },
+  ] } });
+  const r = validateBattlePlan({ orders: {}, base_orders: { 象: "前进", 弓: "后退" } }, snap);
+  assert.deepEqual(r.plan.base_orders, { 弓: "后退" });
+  assert.deepEqual(r.plan.orders, { 弓: "后退" });
+  assert.equal(r.rejected.length, 1);
+  assert.equal(r.rejected[0].kind, "order");
+  assert.match(r.rejected[0].reason, /该兵种已灭/);
+});
+
+test("triggers 超过 6 条只保留前 6 条并有 rejected", () => {
+  const triggers = Array.from({ length: 8 }, (_, i) => ({
+    when: { kind: "turn_at_least", value: i + 1 }, orders: { 弓: "前进" as const },
+  }));
+  const r = validateBattlePlan({ orders: {}, triggers }, snapshot());
+  assert.equal(r.plan.triggers?.length, 6);
+  assert.equal(r.rejected.length, 1);
+  assert.equal(r.rejected[0].kind, "plan");
+  assert.match(r.rejected[0].reason, /超过 6 条/);
+});
+
+test("tactics 里不在 legal_tactics 的计策丢弃该条，合法条保留", () => {
+  const r = validateBattlePlan({
+    orders: {},
+    tactics: [
+      { tactic: "火矢", when: { kind: "enemy_adjacent_main" } },
+      { tactic: "强弩", when: { kind: "my_main_hp_below", value: 30 } },
+    ],
+  }, snapshot());
+  assert.equal(r.plan.tactics?.length, 1);
+  assert.equal(r.plan.tactics?.[0].tactic, "强弩");
+  assert.equal(r.rejected.length, 1);
+  assert.equal(r.rejected[0].kind, "tactic");
+  assert.equal(r.rejected[0].value, "火矢");
+});
+
+test("stance 非法 → plan.stance 为 undefined 且记 rejected", () => {
+  const r = validateBattlePlan({ orders: {}, stance: "逃跑" }, snapshot());
+  assert.equal(r.plan.stance, undefined);
+  assert.equal(r.rejected.length, 1);
+  assert.equal(r.rejected[0].kind, "plan");
+  assert.equal(r.rejected[0].reason, "未知姿态");
+  assert.equal(r.rejected[0].value, "逃跑");
+});
+
 test("计策合法但战术值不足：丢弃 tactic 并给出战术值不足原因", () => {
   const snap = snapshot({
     controlled: { ...snapshot().controlled, tactic_point: 3 },
