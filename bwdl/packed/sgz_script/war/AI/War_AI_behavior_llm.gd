@@ -37,6 +37,8 @@ var _tips_shown: bool = false
 var _posting: bool = false
 # 最近一次移动的实际结果（走到哪/扣多少/为何停下），用于替换 outcome
 var _last_move_outcome: String = ""
+# move_to 的计划备注（全程需多少机、今天走多少），走完拼到 _last_move_outcome 后清空
+var _move_plan_note: String = ""
 # 本次会话 AI 控制的 vstate id（投影时记录，用于区分敌我以选对机动力口径）
 var _controlled_wv_id: int = -1
 
@@ -558,7 +560,7 @@ func behavior(wvId: int) -> void:
 		_walk_pending_wv = _walk_wv
 		return
 	# 移动的 outcome 用实际结果（走到哪、扣多少、为何停下），而不是计划描述
-	if str(act["tool"]) == "move" and _last_move_outcome != "":
+	if (str(act["tool"]) == "move" or str(act["tool"]) == "move_to") and _last_move_outcome != "":
 		_pending[_pending.size() - 1]["outcome"] = _last_move_outcome
 	# 用计：把结算明细整理成「是否成功 + 每个受影响武将的变化」，随结果一起回传。
 	# 结算（perform_to_targets）就是在上面的 _execute 里同步跑完的，这里直接读它留下的记录。
@@ -707,6 +709,8 @@ func _describe(act: Dictionary) -> String:
 	match str(act["tool"]):
 		"move":
 			return "移动到{0}".format([str(act.get("pos", []))])
+		"move_to":
+			return "前往{0}".format([str(act.get("to", []))])
 		"attack":
 			return "攻击#{0}".format([int(act.get("target", -1))])
 		"stratagem":
@@ -727,6 +731,13 @@ func _execute(act: Dictionary, wa) -> bool:
 				return _move_stepwise(wa, path)
 			var p = act["pos"]
 			return _move(wa, Vector2(p[0], p[1]))
+		"move_to":
+			var to = act.get("to", [])
+			if typeof(to) != TYPE_ARRAY or to.size() != 2:
+				_last_move_outcome = "move_to 缺少 to（需要 [x, y]），未移动"
+				FlowManager.add_flow("AI_before_ready")
+				return true
+			return _move_to(wa, Vector2(int(to[0]), int(to[1])))
 		"attack":
 			return _attack(wa, int(act["target"]))
 		"stratagem":
@@ -737,6 +748,82 @@ func _execute(act: Dictionary, wa) -> bool:
 			_end_action(wa)
 			return true
 	return false
+
+# 引擎 A* 寻路到目标格；把斜向一步拆成两步正交，按当天剩余机动力截取最长前缀，
+# 再交给 _move_stepwise 逐格执行。_estimate_step_ap 是只读估价，与 get_move_cost 同口径。
+func _move_to(wa, to: Vector2) -> bool:
+	_last_move_outcome = ""
+	_move_plan_note = ""
+	if not wa.can_move():
+		_last_move_outcome = "该武将现在无法移动"
+		FlowManager.add_flow("AI_before_ready")
+		return true
+	if to == wa.position:
+		_last_move_outcome = "已在该格 {0}，未移动".format([str(to)])
+		FlowManager.add_flow("AI_before_ready")
+		return true
+	var map = SceneManager.current_scene().war_map
+	if not map.is_valid_position(to):
+		_last_move_outcome = "目标格 {0} 在地图外".format([str(to)])
+		FlowManager.add_flow("AI_before_ready")
+		return true
+	map.aStar.update_map_for_actor(wa)
+	var route = map.aStar.get_path(wa.position, to)
+	if route.empty():
+		_last_move_outcome = "无路可达 {0}".format([str(to)])
+		FlowManager.add_flow("AI_before_ready")
+		return true
+	var ortho = _orthogonalize(wa, route)
+	var total_ap = 0
+	for p in ortho:
+		total_ap += _estimate_step_ap(wa, p)
+	var prefix = []
+	var used_ap = 0
+	for p in ortho:
+		var cost = _estimate_step_ap(wa, p)
+		if used_ap + cost > int(wa.action_point):
+			break
+		used_ap += cost
+		# _move_stepwise 只认 [x, y] 数组，这里必须转
+		prefix.append([int(p.x), int(p.y)])
+	if prefix.empty():
+		_last_move_outcome = "今天走不到 {0}（全程需 {1} 机，剩 {2} 机）".format([
+			str(to), total_ap, int(wa.action_point)])
+		FlowManager.add_flow("AI_before_ready")
+		return true
+	var per_day = max(1, int(wa.get_max_action_ap()))
+	var days = int(ceil(float(total_ap) / float(per_day)))
+	_move_plan_note = "；全程需 {0} 机，今天走 {1} 机到 {2}，剩余 {3} 机，约 {4} 天到".format([
+		total_ap, used_ap, str(prefix[prefix.size() - 1]), int(wa.action_point) - used_ap, days])
+	return _move_stepwise(wa, prefix)
+
+# 把 A* 路线（含起点，可能含斜向连边）转成四邻逐格路线。
+# 斜向一步 = cur → 拐角 → p；拐角优先「先横后纵」，横向拐角进不去就改「先纵后横」。
+func _orthogonalize(wa, route) -> Array:
+	var ret = []
+	var cur = wa.position
+	for i in range(1, route.size()):
+		var p = route[i]
+		var d = p - cur
+		if abs(d.x) + abs(d.y) == 1:
+			ret.append(p)
+		else:
+			var horizontal = Vector2(p.x, cur.y)
+			var vertical = Vector2(cur.x, p.y)
+			if wa.can_move_to_position(horizontal):
+				ret.append(horizontal)
+			else:
+				ret.append(vertical)
+			ret.append(p)
+		cur = p
+	return ret
+
+# 把 move_to 的计划备注拼进本次移动结果，拼完清空，避免串到下一次移动的文案里。
+func _append_move_plan_note() -> void:
+	if _move_plan_note == "":
+		return
+	_last_move_outcome += _move_plan_note
+	_move_plan_note = ""
 
 # 逐格移动：LLM 自己规划整条路径，这里不做前置校验，直接照着走。
 # 每一步：相邻才走 → 界内 → 该格可站（无武将/墙）→ 机动力够 → 扣该格费用 → 落地。
@@ -857,6 +944,7 @@ func _walk_finish() -> void:
 		if stop_reason == "":
 			stop_reason = "路径没有可走的格子（可能全是重复点）"
 		_last_move_outcome = "未移动（%s）；原因：%s" % [str(start), stop_reason]
+		_append_move_plan_note()
 		_walk_flush_result()
 		FlowManager.add_flow("AI_before_ready")
 		return
@@ -868,6 +956,7 @@ func _walk_finish() -> void:
 	if cur != Vector2(path[path.size() - 1][0], path[path.size() - 1][1]):
 		msg += "；未到达预定终点"
 	_last_move_outcome = msg
+	_append_move_plan_note()
 
 	DataManager.set_env("目标坐标", {"x": cur.x, "y": cur.y})
 	wa.set_tmp_variable("MOVE_COST", total)
