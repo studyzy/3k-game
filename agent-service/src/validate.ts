@@ -165,7 +165,8 @@ export function validateAction(
 // ---------------------------------------------------------------------------
 const BATTLE_UNIT_TYPES = ["将", "骑", "象", "弓", "步"];
 const BATTLE_ORDERS = ["前进", "待机", "后退"];
-const BATTLE_TACTIC_STATUS = ["applied", "pending", "rejected", "none"];
+// intent：计划已作为作战意图下发，等执行层在合适的 AI 行动轮施放（异步队列已删除）。
+const BATTLE_TACTIC_STATUS = ["applied", "pending", "rejected", "none", "intent"];
 
 // 上限：/tick 的 body 最大 1MiB，若不截断，超长字符串会原样进提示词（成本/延迟爆炸）。
 const MAX_BATTLE_KEY = 80;

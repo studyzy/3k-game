@@ -209,7 +209,7 @@ export interface BattleLastPlan {
   orders_applied: BattleUnitType[];
   orders_rejected: Array<{ unit: string; reason: string }>;
   tactic: string | null;
-  tactic_status: "applied" | "pending" | "rejected" | "none";
+  tactic_status: "applied" | "pending" | "rejected" | "none" | "intent";
   reason: string;
   age_ms: number;
 }

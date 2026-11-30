@@ -240,3 +240,15 @@ test("计策合法但战术值不足：丢弃 tactic 并给出战术值不足原
   assert.equal(r.rejected[0].kind, "tactic");
   assert.ok(r.rejected[0].reason.includes("战术值不足"), r.rejected[0].reason);
 });
+
+test("last_plan.tactic_status 接受 intent（意图已下发，等执行层施放）", () => {
+  const lp = {
+    tick: 1, orders: { 弓: "待机" }, orders_applied: ["弓"], orders_rejected: [],
+    tactic: "强弩", tactic_status: "intent", reason: "", age_ms: 0,
+  };
+  assert.doesNotThrow(() => validateBattleSnapshot({ ...snapshot(), last_plan: lp }));
+  assert.throws(
+    () => validateBattleSnapshot({ ...snapshot(), last_plan: { ...lp, tactic_status: "queued" } }),
+    /tactic_status/,
+  );
+});
