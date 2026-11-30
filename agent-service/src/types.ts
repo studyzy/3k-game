@@ -5,7 +5,7 @@
 // 每次 LLM 调用动作工具时把动作挂起，等 Godot 长轮询取走执行并回传结果，
 // 服务端把结果（含最新 units / legal_actions）喂回 LLM 继续思考，直到 end。
 
-export type ToolName = "move" | "attack" | "stratagem" | "retreat" | "end";
+export type ToolName = "move" | "move_to" | "attack" | "stratagem" | "retreat" | "end";
 
 export interface LegalAction {
   id: string;
@@ -15,6 +15,8 @@ export interface LegalAction {
   pos?: [number, number];
   /** move 专用：不含起点、含终点的逐格路径（每步上下左右相邻）。 */
   path?: Array<[number, number]>;
+  /** move_to 专用：目标格。 */
+  to?: [number, number];
   skill?: string;
   city?: number;
   cost?: { ap?: number; poker?: number; cd?: number };

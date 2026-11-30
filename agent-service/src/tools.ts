@@ -194,6 +194,22 @@ function buildMoveAction(params: Record<string, unknown>): LegalAction {
   return { id: `move-${actor}-${path.length}`, tool: "move", actor, path: path as Array<[number, number]> };
 }
 
+/**
+ * move_to 由 LLM 只给终点，路径由 Godot 用 A* 规划。
+ * 服务端只做结构检查（actor 存在、to 是 [x,y]），可达性/机动力由 Godot 判定。
+ */
+function buildMoveToAction(params: Record<string, unknown>): LegalAction {
+  const actor = params.actor;
+  if (typeof actor !== "number") throw new Error("move_to 需要 actor（武将 id）");
+  const to = params.to;
+  if (!Array.isArray(to) || to.length !== 2 ||
+      typeof to[0] !== "number" || typeof to[1] !== "number") {
+    throw new Error("move_to 需要 to: [x, y]");
+  }
+  // id 只用于会话内追踪；Godot 按 tool+actor+to 执行
+  return { id: "move_to-" + actor + "-" + to[0] + "-" + to[1], tool: "move_to", actor, to: [to[0], to[1]] };
+}
+
 export function buildTools(
   live: LiveState,
   session: TurnSession,
@@ -385,8 +401,8 @@ export function buildTools(
    */
   async function runAction(tool: Exclude<ToolName, "end">, params: Record<string, unknown>) {
     let action: LegalAction;
-    if (tool === "move") {
-      action = buildMoveAction(params);
+    if (tool === "move" || tool === "move_to") {
+      action = tool === "move" ? buildMoveAction(params) : buildMoveToAction(params);
     } else {
       const target = findAction(live.legal_actions, tool, params);
       if (!target) {
@@ -447,6 +463,7 @@ export function buildTools(
     name: "move",
     label: "移动",
     description: [
+      "仅在需要特定逐格路径（如绕开范围计策/特定站位）时使用；一般移动用 move_to。",
       "让一个武将按你规划的路径逐格移动并立即执行，返回执行后的战场状态。",
       "path 是从当前位置的下一格开始、依次相邻的坐标，最后一格是目的地；不含起点。",
       "只能上下左右走一格，不能斜走。Godot 会逐格走、逐格扣机动力；",
@@ -468,6 +485,34 @@ export function buildTools(
       additionalProperties: false,
     },
     execute: async (_id, params) => runAction("move", params),
+  };
+
+  const move_to: AgentTool<any> = {
+    name: "move_to",
+    label: "移动（引擎寻路）",
+    description: [
+      "让一个武将走到指定格，路径由引擎 A* 自动规划并逐格执行。默认用这个，不要自己算 path。",
+      "只给终点 to。引擎会绕开城墙/其他单位，按当天剩余机动力尽量走远；",
+      "结果会写明「全程需多少机、今天走到哪、剩余多少、约几天到」。",
+      "无路可达时返回 ok=false 且不移动，不会中断回合。",
+    ].join(""),
+    parameters: {
+      type: "object",
+      properties: {
+        actor: { type: "number", description: "武将 id" },
+        to: {
+          type: "array",
+          items: { type: "number" },
+          minItems: 2,
+          maxItems: 2,
+          description: "目标格 [x, y]",
+        },
+        ...ACT_PROPS,
+      },
+      required: ["actor", "to", "reasoning"],
+      additionalProperties: false,
+    },
+    execute: async (_id, params) => runAction("move_to", params),
   };
 
   const attack: AgentTool<any> = {
@@ -556,7 +601,7 @@ export function buildTools(
   return {
     tools: [
       list_legal_actions, inspect_unit, inspect_economy, estimate_stratagem, estimate_move, estimate_moves,
-      move, attack, stratagem, retreat, end,
+      move, move_to, attack, stratagem, retreat, end,
     ],
     state,
   };
@@ -564,11 +609,11 @@ export function buildTools(
 
 export const TOOL_NAMES = [
   "list_legal_actions", "inspect_unit", "inspect_economy", "estimate_stratagem", "estimate_move",
-  "estimate_moves", "move", "attack", "stratagem", "retreat", "end",
+  "estimate_moves", "move", "move_to", "attack", "stratagem", "retreat", "end",
 ] as const;
 
 /** 会交给 Godot 执行的工具（不含 end）。 */
-export const ACT_TOOL_NAMES = ["move", "attack", "stratagem", "retreat"] as const;
+export const ACT_TOOL_NAMES = ["move", "move_to", "attack", "stratagem", "retreat"] as const;
 
 /** 只读侦察工具：查询当前状态，不推进战局，不占 max_tool_calls 预算。 */
 export const READ_TOOL_NAMES = [

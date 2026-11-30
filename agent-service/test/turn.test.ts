@@ -42,7 +42,7 @@ async function takeAction(session: TurnSession, waitMs = 3000) {
 
 test.beforeEach(fresh);
 
-test("工具注册表：5 只读 + 4 动作 + end，共 10 个；无 read/write/edit/bash", () => {
+test("工具注册表：6 只读 + 5 动作 + end，共 12 个；无 read/write/edit/bash", () => {
   const req = sampleRequest();
   const session = new TurnSession("t", req, GODOT_IDLE_TIMEOUT_MS);
   const live = {
@@ -102,6 +102,19 @@ test("会话内可以连续执行多个动作（一回合一个会话）", async
 function toolCallMove() {
   return calls(toolCall("move", { actor: 12, path: [[8, 15]], reasoning: "推进" }));
 }
+
+test("move_to：模型只给终点，动作按原样下发", async () => {
+  const { session } = openWith((ctx) => {
+    if (ctx.callIndex === 0) return calls(toolCall("move_to", { actor: 12, to: [5, 5], reasoning: "抢门" }));
+    return calls(toolCall("end", { reason: "done" }));
+  });
+  const r = await takeAction(session);
+  assert.equal(r.type, "action");
+  assert.equal(r.action.action.tool, "move_to");
+  assert.deepEqual(r.action.action.to, [5, 5]);
+  assert.equal(r.action.action.actor, 12);
+  assert.equal(r.action.id, "move_to-12-5-5");
+});
 function toolCallAttack() {
   return calls(toolCall("attack", { actor: 12, target: 31, reasoning: "趁势进攻" }));
 }
