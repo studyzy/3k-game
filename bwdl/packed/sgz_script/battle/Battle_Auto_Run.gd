@@ -81,9 +81,11 @@ func battle_run_start() -> void:
 
 	var bf = DataManager.get_current_battle_fight()
 	bf.ready_to_start()
-	# 清掉上一场可能残留的 Agent 用计参数
+	# 清掉上一场可能残留的 Agent 用计参数与作战意图
 	DataManager.unset_env("AI战术武将")
 	DataManager.unset_env("AI战术名称")
+	for id in [bf.get_attacker_id(), bf.get_defender_id()]:
+		DataManager.unset_env("白兵.AI意图.{0}".format([id]))
 	if battle_agent != null:
 		battle_agent.attach(bf)
 

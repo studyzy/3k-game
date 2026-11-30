@@ -87,8 +87,11 @@ func fire_tactic(actorId: int, tactic: String) -> bool:
 	DataManager.set_env("值", tactic)
 	var added = FlowManager.add_flow("before_AI_tactic")
 	if not added:
+		# 一并清 当前武将/值，避免污染玩家或 AI 的当前行动武将。
 		DataManager.unset_env("AI战术武将")
 		DataManager.unset_env("AI战术名称")
+		DataManager.unset_env("当前武将")
+		DataManager.unset_env("值")
 	return added
 
 func _match(when, actorId: int, bf) -> bool:

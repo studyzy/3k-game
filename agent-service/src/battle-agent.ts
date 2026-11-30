@@ -70,6 +70,7 @@ export const BATTLE_SYSTEM_PROMPT = [
   "- tactics：条件施计，最多 3 条；每条 {tactic, when}，tactic 必须来自 legal_tactics。",
   "- when.kind 只能是：my_main_hp_below、enemy_main_hp_below、soldier_ratio_below、soldier_ratio_above、enemy_main_order、enemy_main_in_shoot_range、enemy_adjacent_main、turn_at_least、my_status_chaos、my_status_allout。",
   "- when.value：血量/比例/回合数是数字（比例 0~1）；enemy_main_order 取 前进/待机/后退；两个状态类不需要 value。",
+  "- soldier_ratio_below / soldier_ratio_above 的比例 = 我方士兵总兵力 ÷ 敌方士兵总兵力（均不含主将，即快照 soldiers 口径）。",
   "- memory：≤120 字，下一次会原样回喂给你；写接下来若干轮的打算。",
   "- 不要输出 JSON 以外的文字。",
   "",

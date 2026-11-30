@@ -166,10 +166,10 @@ func _should_request(bf, now: int) -> bool:
 		return false
 	return true
 
-# 态势指纹：回合数 + 双方主将血量档/兵力档/各兵种命令/生效 buff 数。
-# 只用于「值不值得重问」，不做结算。
+# 态势指纹：双方主将血量档/兵力档/各兵种命令/生效 buff 数。
+# 只用于「值不值得重问」，不做结算。回合号每轮都变，不能进指纹，否则等于每拍必问。
 func _digest(bf) -> String:
-	var parts = [str(bf.turns())]
+	var parts = []
 	for aid in [_actor_id, _enemy_id(bf)]:
 		var wa = DataManager.get_war_actor(aid)
 		if wa == null:
@@ -332,9 +332,13 @@ func _apply_plan(plan: Dictionary, rejected, plan_tick: int) -> void:
 		for r in rejected:
 			if typeof(r) != TYPE_DICTIONARY:
 				continue
-			if str(r.get("kind", "")) == "tactic":
+			var kind = str(r.get("kind", ""))
+			if kind == "tactic":
 				# 计策不是兵种命令，不能混进 orders_rejected。
 				server_tactic = r
+				continue
+			if not kind in ["order", "tactic"]:
+				# plan/stance 等整条计划级拒绝不是某个兵种的命令，不映射成 orders_rejected。
 				continue
 			local_rejected.append({
 				"unit": str(r.get("value", r.get("unit", ""))),
