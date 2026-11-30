@@ -187,6 +187,13 @@ export interface BattleSideV2 {
   tactic_point: number;
   buffs: Array<{ name: string; turns: number }>;
   units: BattleUnitV2[];
+  /** v3：每个存活单位的真实坐标/血量/命令（units 只给离敌主将最近的一个）。 */
+  units_detail?: Array<Record<string, unknown>>;
+  /** v3：战斗中的士气/胆/统/武（battle_init 后的真值）。 */
+  morale?: number;
+  courage?: number;
+  lead?: number;
+  power?: number;
 }
 
 export interface BattleTacticOption {
@@ -222,6 +229,19 @@ export interface BattleSnapshotV2 {
   enemy: BattleSideV2;
   legal_tactics: BattleTacticOption[];
   last_plan?: BattleLastPlan | null;
+}
+
+/** v3：白兵战障碍表。rows[y] 的第 x 个字符描述格 (x, y)。 */
+export interface BattleGrid {
+  rows: string[];
+  width: number;
+  height: number;
+  legend?: string;
+}
+
+export interface BattleSnapshotV3 extends Omit<BattleSnapshotV2, "battle_version"> {
+  battle_version: 3;
+  grid?: BattleGrid;
 }
 
 export interface BattlePlan {

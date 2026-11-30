@@ -3,7 +3,7 @@
 import { Agent } from "@earendil-works/pi-agent-core";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type {
-  BattleOpenRequest, BattlePlan, BattleSnapshotV2, BattleTickResult, BattleValidationRejected,
+  BattleOpenRequest, BattlePlan, BattleSnapshotV2, BattleSnapshotV3, BattleTickResult, BattleValidationRejected,
 } from "./types.ts";
 import type { ServiceConfig } from "./config.ts";
 import type { PiRuntime } from "./agent.ts";
@@ -277,7 +277,7 @@ function stubPlan(snapshot: BattleSnapshotV2): BattlePlan {
   };
 }
 
-function buildUserMessage(session: BattleSession, snapshot: BattleSnapshotV2): string {
+function buildUserMessage(session: BattleSession, snapshot: BattleSnapshotV2 | BattleSnapshotV3): string {
   const last = snapshot.last_plan;
   const summary = last
     ? JSON.stringify({
@@ -311,7 +311,7 @@ function recordTick(
 }
 
 export async function tickBattle(
-  session: BattleSession, snapshot: BattleSnapshotV2, opts: BattleOptions,
+  session: BattleSession, snapshot: BattleSnapshotV2 | BattleSnapshotV3, opts: BattleOptions,
 ): Promise<BattleTickResult> {
   if (session.ended) throw new ServiceError(410, "session_ended", "战斗会话已结束");
   if (!session.beginTick()) throw new ServiceError(409, "tick_in_progress", "上一拍尚未结束");

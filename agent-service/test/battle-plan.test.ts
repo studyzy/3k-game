@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyPlan, extractJson, validateBattlePlan } from "../src/battle-plan.ts";
-import type { BattleSnapshotV2 } from "../src/types.ts";
+import type { BattleSnapshotV2, BattleSnapshotV3 } from "../src/types.ts";
+import { validateBattleSnapshot } from "../src/validate.ts";
 
 function snapshot(over: Partial<BattleSnapshotV2> = {}): BattleSnapshotV2 {
   return {
@@ -35,6 +36,49 @@ function snapshot(over: Partial<BattleSnapshotV2> = {}): BattleSnapshotV2 {
     ...over,
   };
 }
+
+/** v2 fixture 升到 v3：加 grid 与双方 units_detail/morale 等真实字段。 */
+function snapshotV3(): Record<string, unknown> {
+  const v2 = snapshot();
+  return {
+    ...v2,
+    battle_version: 3,
+    grid: {
+      rows: Array.from({ length: 10 }, () => "0".repeat(16)),
+      width: 16,
+      height: 10,
+      legend: "0=可走可射 r=不能走 a=不能射穿 b=都不可",
+    },
+    controlled: {
+      ...v2.controlled,
+      morale: 82, courage: 71, lead: 88, power: 90,
+      units_detail: [
+        { type: "将", x: 6, y: 5, hp: 400, order: "待机", shoot_range: 0, attack_range: 1 },
+        { type: "弓", x: 8, y: 3, hp: 120, order: "前进", shoot_range: 4, attack_range: 1 },
+        { type: "弓", x: 8, y: 4, hp: 130, order: "前进", shoot_range: 4, attack_range: 1 },
+      ],
+    },
+    enemy: { ...v2.enemy, morale: 60, courage: 55, lead: 70, power: 80, units_detail: [] },
+  };
+}
+
+test("v3 快照通过 validateBattleSnapshot，且 validateBattlePlan 接受 v3", () => {
+  const snap = snapshotV3();
+  assert.doesNotThrow(() => validateBattleSnapshot(snap));
+  const r = validateBattlePlan({ orders: { 弓: "前进" } }, snap as unknown as BattleSnapshotV3);
+  assert.deepEqual(r.plan.orders, { 弓: "前进" });
+  assert.equal(r.rejected.length, 0);
+});
+
+test("battle_version: 4 被拒", () => {
+  assert.throws(() => validateBattleSnapshot({ ...snapshotV3(), battle_version: 4 }), /battle_version/);
+});
+
+test("v3 grid.rows 不是字符串数组时被拒", () => {
+  const snap = snapshotV3();
+  (snap.grid as Record<string, unknown>).rows = [1, 2];
+  assert.throws(() => validateBattleSnapshot(snap), /grid/);
+});
 
 test("extractJson 支持纯 JSON、代码围栏、前后散文与字符串里的花括号", () => {
   assert.deepEqual(extractJson('{"a":1}'), { a: 1 });

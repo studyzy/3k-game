@@ -1,5 +1,5 @@
 import type {
-  BattleOrder, BattlePlan, BattleSnapshotV2, BattleUnitType, BattleValidationRejected,
+  BattleOrder, BattlePlan, BattleSnapshotV2, BattleSnapshotV3, BattleUnitType, BattleValidationRejected,
 } from "./types.ts";
 
 // Task 4 的 validate.ts 应 import 这里，不要再定义一份
@@ -72,7 +72,7 @@ function truncate(s: string, n: number): string {
  * 校验模型给出的计划：非法条目丢弃并计入 rejected，合法条目保留，本函数不抛异常。
  */
 export function validateBattlePlan(
-  raw: unknown, snapshot: BattleSnapshotV2,
+  raw: unknown, snapshot: BattleSnapshotV2 | BattleSnapshotV3,
 ): { plan: BattlePlan; rejected: BattleValidationRejected[] } {
   const rejected: BattleValidationRejected[] = [];
   const plan = emptyPlan();

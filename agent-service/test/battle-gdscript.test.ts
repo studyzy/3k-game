@@ -225,7 +225,32 @@ test("Godot 白兵战 v2 快照 / tick / 计策排队", { timeout: 180000 }, asy
         assert.equal((await h.waitFor("BATTLE_OPEN", 25000)).trim(), "True", "开会话失败：\n" + h.output().slice(-1500));
         assert.equal(marker(h.output(), "BATTLE_BASE").trim(), "http://127.0.0.1:" + port + "/ai/battle");
         const payload = JSON.parse(marker(h.output(), "BATTLE_PAYLOAD"));
-        assert.equal(payload.battle_version, 2);
+        assert.equal(payload.battle_version, 3);
+        assert.ok(payload.grid && typeof payload.grid === "object", "v3 应带 grid：" + JSON.stringify(payload.grid));
+        assert.ok(Array.isArray(payload.grid.rows), "grid.rows 应是数组");
+        assert.equal(typeof payload.grid.width, "number");
+        assert.equal(typeof payload.grid.height, "number");
+        assert.ok(Array.isArray(payload.controlled.units_detail), "controlled.units_detail 应是数组");
+        assert.ok(payload.controlled.units_detail.length > 0, "应至少一个存活单位");
+        assert.equal(typeof payload.controlled.morale, "number");
+        assert.equal(typeof payload.enemy.morale, "number");
+        // harness 的 SceneManagerStub.current_scene() 返回 FakeScene：有 map_layer 才走真实障碍表，
+        // 没有就只校验空兜底形状（rows 为空、width/height 为 0），不伪造 10×16 断言。
+        if (payload.grid.rows.length > 0) {
+          assert.equal(payload.grid.rows.length, 10, "障碍表应有 10 行");
+          for (const line of payload.grid.rows) assert.equal(line.length, 16, "每行 16 列：" + line);
+          assert.equal(payload.grid.width, 16);
+          assert.equal(payload.grid.height, 10);
+        } else {
+          assert.equal(payload.grid.width, 0, "无 map_layer 时 width 兜底为 0");
+          assert.equal(payload.grid.height, 0, "无 map_layer 时 height 兜底为 0");
+        }
+        // units_detail 与 units[].order 必须同口径归一（包围→前进，未知→待机）
+        const detailOrders: Record<string, string[]> = {};
+        for (const d of payload.controlled.units_detail) (detailOrders[d.type] ||= []).push(d.order);
+        for (const u of payload.controlled.units) {
+          for (const o of detailOrders[u.type] ?? []) assert.equal(o, u.order, "units_detail.order 与 units[].order 必须一致：" + u.type);
+        }
         assert.equal(payload.controlled_actor_id, 12);
         assert.equal(payload.enemy_actor_id, 31);
         assert.ok(Array.isArray(payload.legal_tactics));

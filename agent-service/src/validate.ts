@@ -243,6 +243,23 @@ function checkBattleSideV2(side: unknown, label: string): void {
   for (const u of side.units as unknown[]) checkBattleUnitV2(u, label + ".units[]");
 }
 
+/** v3 障碍表：只做形状/尺寸上限校验，内容（每格字符）不进提示词结构，由服务端原样转述。 */
+function checkBattleGrid(g: unknown): void {
+  if (!isObject(g)) throw new ValidationError("bad_schema", "grid must be an object");
+  if (!Array.isArray(g.rows)) throw new ValidationError("bad_schema", "grid.rows must be an array");
+  if (g.rows.length > 40) throw new ValidationError("bad_schema", "grid.rows too many");
+  for (const r of g.rows as unknown[]) {
+    if (typeof r !== "string") throw new ValidationError("bad_schema", "grid.rows must be strings");
+    if (r.length > 40) throw new ValidationError("bad_schema", "grid row too long");
+  }
+  for (const k of ["width", "height"]) {
+    if (typeof g[k] !== "number") throw new ValidationError("bad_schema", "grid." + k + " must be a number");
+  }
+  if (g.legend !== undefined && typeof g.legend !== "string") {
+    throw new ValidationError("bad_schema", "grid.legend must be a string");
+  }
+}
+
 /**
  * 上一拍计划：Godot 原样回喂，字段全都要校验，避免超长/畸形值进提示词。
  * 唯独 orders_rejected / reason 只裁剪不拒绝：它们是模型自己编出来的键，被客户端原样回喂，
@@ -299,9 +316,12 @@ function checkBattleLastPlan(lp: unknown): void {
 
 export function validateBattleSnapshot(
   body: unknown,
-): import("./types.ts").BattleSnapshotV2 {
+): import("./types.ts").BattleSnapshotV2 | import("./types.ts").BattleSnapshotV3 {
   if (!isObject(body)) throw new ValidationError("bad_json", "body must be a JSON object");
-  if (body.battle_version !== 2) throw new ValidationError("bad_schema", "battle_version must be 2");
+  if (body.battle_version !== 2 && body.battle_version !== 3) {
+    throw new ValidationError("bad_schema", "battle_version must be 2 or 3");
+  }
+  if (body.battle_version === 3 && body.grid !== undefined) checkBattleGrid(body.grid);
   if (typeof body.battle_key !== "string" || body.battle_key.length === 0) {
     throw new ValidationError("bad_schema", "battle_key required");
   }
