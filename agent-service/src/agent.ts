@@ -15,7 +15,7 @@ import { buildTools, ACT_TOOL_NAMES, READ_TOOL_NAMES, type LiveState } from "./t
 import { turnStore, sessionStore, type TurnSession } from "./session.ts";
 import { createCustomRuntime } from "./llm.ts";
 import { traceStore, traceTools, type DecisionTrace } from "./trace.ts";
-import { metricsFromTrace } from "./metrics.ts";
+import { apLeftOf, apTotalOf, metricsFromTrace } from "./metrics.ts";
 
 export class ServiceError extends Error {
   public status: number;
@@ -699,16 +699,16 @@ async function piTurn(
     }
   });
 
+  // 机动力上限在回合开始前取快照：回合末再算会漏掉中途阵亡/禁用的单位，ap_total 偏小。
+  const apBudget = apTotalOf(live.units, req.controlled_vstate_id);
+
   await agent.prompt(tr.user_message);
 
-  // 回合级指标：动作/只读/失败/移动停滞从 trace 推导，机动力取回合末 live.units。
-  const mine = live.units.filter(
-    (u) => u.vstate === req.controlled_vstate_id && u.disabled !== true,
-  );
+  // 回合级指标：动作/只读/失败/移动停滞从 trace 推导，ap_left 取回合末、ap_total 取回合初快照。
   tr.metrics = {
     ...metricsFromTrace(tr),
-    ap_left: mine.reduce((s, u) => s + Number(u.ap ?? 0), 0),
-    ap_total: mine.reduce((s, u) => s + Number(u.ap_max ?? 0), 0),
+    ap_left: apLeftOf(live.units, req.controlled_vstate_id),
+    ap_total: apBudget,
   };
 
   // loop 自然结束但没调 end：这是失败路径（模型既没动作也没 end），

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { metricsFromTrace } from "../src/metrics.ts";
+import { apLeftOf, apTotalOf, metricsFromTrace } from "../src/metrics.ts";
 import type { DecisionTrace } from "../src/trace.ts";
 
 function fakeTrace(events: any[], actions: any[] = []): DecisionTrace {
@@ -24,6 +24,23 @@ test("统计只读调用、工具失败与移动停滞", () => {
   assert.equal(m.reads, 1);
   assert.equal(m.tool_errors, 1);
   assert.equal(m.move_stalls, 1);
+});
+
+test("机动力合计只算我方且排除 disabled", () => {
+  const units: Array<Record<string, unknown>> = [
+    { vstate: 1, ap: 3, ap_max: 10 },
+    { vstate: 1, ap: 0, ap_max: 8 },
+    { vstate: 2, ap: 9, ap_max: 9 },
+  ];
+  assert.equal(apLeftOf(units, 1), 3);
+  assert.equal(apTotalOf(units, 1), 18);
+
+  const withDisabled: Array<Record<string, unknown>> = [
+    ...units,
+    { vstate: 1, ap: 5, ap_max: 12, disabled: true },
+  ];
+  assert.equal(apLeftOf(withDisabled, 1), 3);
+  assert.equal(apTotalOf(withDisabled, 1), 18);
 });
 
 test("未移动也算停滞；非移动工具不计", () => {

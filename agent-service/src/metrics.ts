@@ -27,6 +27,22 @@ const READ_TOOLS = new Set([
   "estimate_stratagem", "estimate_move", "estimate_moves", "estimate_attack",
 ]);
 
+type Unit = Record<string, unknown>;
+
+function mineOf(units: Unit[], controlledId: number): Unit[] {
+  return units.filter((u) => u.vstate === controlledId && u.disabled !== true);
+}
+
+/** 我方当前剩余机动力合计（排除 disabled）。 */
+export function apLeftOf(units: Unit[], controlledId: number): number {
+  return mineOf(units, controlledId).reduce((s, u) => s + Number(u.ap ?? 0), 0);
+}
+
+/** 我方机动力上限合计（排除 disabled）。 */
+export function apTotalOf(units: Unit[], controlledId: number): number {
+  return mineOf(units, controlledId).reduce((s, u) => s + Number(u.ap_max ?? 0), 0);
+}
+
 export function metricsFromTrace(tr: DecisionTrace): RoundMetrics {
   let reads = 0;
   let tool_errors = 0;
