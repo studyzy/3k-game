@@ -1,17 +1,18 @@
-# 白兵战异步 AI：每 3 秒一拍，快照进、计划出。
-# 请求周期完全不进 FlowManager；只把「用计」排队到安全点执行。
+# 白兵战 AI：事件驱动的快照进、计划出。
+# 有会话时每拍到来先判「值不值得问模型」（最小间隔 + 态势指纹），只在战局真的变了才请求。
+# 计划只落一次兵种命令，计策不在本脚本执行：写进「白兵.AI意图」由 BattleIntentExecutor 在
+# 每个 AI 行动轮按条件求值并走 before_AI_tactic 同步施放。
 extends Resource
 
 const TICK_INTERVAL_MS := 3000
 const PAUSED_TICK_INTERVAL_MS := 10000
+# 两拍之间的最小间隔：避免同一态势下被连续请求。
+const MIN_GAP_MS := 800
 const MAX_ERRORS := 3
-const TACTIC_TTL_MS := 8000
 const REQUEST_TIMEOUT_SEC := 25
 const CURRENT_STEP_KEY := "白兵战-当前步骤"
-# 用计参数专用键：从排队到 flow 执行之间，玩家的暂停会改写「当前武将」，
-# 所以 before_AI_tactic 只在执行瞬间才从这两个键取值。
-const TACTIC_ACTOR_KEY := "AI战术武将"
-const TACTIC_NAME_KEY := "AI战术名称"
+# 作战意图：BattleIntentExecutor 同款键，值形如 {set, stance, base_orders, triggers, tactics, ...}。
+const INTENT_ENV_KEY := "白兵.AI意图.{0}"
 # 放在 Global 的 meta 上：绕过 battle_over 的结束路径（如斧手强制退出单挑）据此收会话。
 const AGENT_META := "白兵战.Agent"
 
@@ -35,12 +36,9 @@ var _started_ms := 0
 var _last_plan = null
 var _last_plan_at := 0
 var _reopens := 0
-var _tactic_queue = null
-var _tactic_busy := false
-var _tactic_sent_at := 0
-var _tactic_sent_name := ""
-var _tactic_points_before := 0
-var _tactic_buff_before := 0
+# 事件驱动判定：上次成功应用计划的时刻与当时的态势指纹。
+var _last_tick_at := 0
+var _last_digest := ""
 var _request_kind := ""
 var _request_started_at := 0
 
@@ -65,12 +63,8 @@ func _reset() -> void:
 	_last_plan = null
 	_last_plan_at = 0
 	_reopens = 0
-	_tactic_queue = null
-	_tactic_busy = false
-	_tactic_sent_at = 0
-	_tactic_sent_name = ""
-	_tactic_points_before = 0
-	_tactic_buff_before = 0
+	_last_tick_at = 0
+	_last_digest = ""
 	_request_kind = ""
 	_request_started_at = 0
 	return
@@ -150,16 +144,41 @@ func tick() -> void:
 		_opening = false
 		_request_kind = ""
 		_fail("http_watchdog")
-	_try_execute_tactic(bf)
 	if _in_flight or _opening:
 		return
-	if now < _next_tick_at:
+	if not _should_request(bf, now):
 		return
 	if _session_id == "":
 		_open(bf)
 		return
 	_send_tick(bf)
 	return
+
+# 事件驱动：没有会话必须开；有会话时至少隔 MIN_GAP_MS，且同一态势指纹最多 8 秒重问一次。
+# 8 秒兜底是为了战局「看起来没变」但已经拖住时仍能重新评估。
+func _should_request(bf, now: int) -> bool:
+	if _session_id == "":
+		return true
+	if now - _last_tick_at < MIN_GAP_MS:
+		return false
+	var digest = _digest(bf)
+	if digest == _last_digest and now - _last_tick_at < 8000:
+		return false
+	return true
+
+# 态势指纹：回合数 + 双方主将血量档/兵力档/各兵种命令/生效 buff 数。
+# 只用于「值不值得重问」，不做结算。
+func _digest(bf) -> String:
+	var parts = [str(bf.turns())]
+	for aid in [_actor_id, _enemy_id(bf)]:
+		var wa = DataManager.get_war_actor(aid)
+		if wa == null:
+			continue
+		parts.append(str(int(wa.actor().get_hp() / 25)))
+		parts.append(str(int(bf.get_battle_sodiers(aid) / 500)))
+		parts.append(to_json(bf.get_units_states(aid)))
+		parts.append(str(wa.dic_buffs.keys().size()))
+	return "|".join(PoolStringArray(parts))
 
 func _enemy_id(bf) -> int:
 	var wa = DataManager.get_war_actor(_actor_id)
@@ -280,6 +299,8 @@ func _on_tick(result: int, code: int, body: PoolByteArray) -> void:
 		_reopens = 0
 	_tick = int(reply.get("tick", _tick))
 	_apply_plan(reply["plan"], reply.get("rejected", []), _tick)
+	_last_tick_at = OS.get_ticks_msec()
+	_last_digest = _digest(DataManager.get_current_battle_fight())
 	_next_tick_at = OS.get_ticks_msec() + _interval()
 	if _errors >= MAX_ERRORS:
 		_fallback("tick_timeout")
@@ -319,177 +340,51 @@ func _apply_plan(plan: Dictionary, rejected, plan_tick: int) -> void:
 				"unit": str(r.get("value", r.get("unit", ""))),
 				"reason": str(r.get("reason", "")),
 			})
+	_write_intent(plan)
 	if not diff.empty():
 		bf.set_unit_state(_actor_id, diff)
+	var tactic = ""
+	if plan.get("tactic") != null:
+		tactic = str(plan.get("tactic", "")).strip_edges()
 	_last_plan = {
 		"tick": plan_tick,
 		"orders": orders,
 		"orders_applied": applied,
 		"orders_rejected": local_rejected,
-		"tactic": null,
-		"tactic_status": "none",
+		"tactic": tactic if tactic != "" else null,
+		"tactic_status": "intent" if tactic != "" else "none",
 		"reason": "",
 		"age_ms": 0,
 	}
-	var tactic = ""
-	if plan.get("tactic") != null:
-		tactic = str(plan.get("tactic", "")).strip_edges()
-	if tactic != "":
-		_queue_tactic(tactic, plan_tick)
-	elif server_tactic != null:
+	if tactic == "" and server_tactic != null:
 		_last_plan["tactic"] = str(server_tactic.get("value", ""))
 		_last_plan["tactic_status"] = "rejected"
 		_last_plan["reason"] = str(server_tactic.get("reason", ""))
-	elif _tactic_queue != null:
-		# 本拍没给新计，让模型看到之前排队的计策仍在等待执行。
-		_last_plan["tactic"] = str(_tactic_queue["tactic"])
-		_last_plan["tactic_status"] = "pending"
-		_last_plan["reason"] = "排队中"
 	_last_plan_at = OS.get_ticks_msec()
 	DataManager.ai_debug_log("B_PLAN tick={0} orders={1} tactic={2}".format([
 		plan_tick, to_json(orders), tactic,
 	]), true)
 	return
 
-func _queue_tactic(tactic: String, plan_tick: int) -> void:
-	_last_plan["tactic"] = tactic
-	if _tactic_queue != null:
-		if tactic == str(_tactic_queue["tactic"]):
-			_last_plan["tactic_status"] = "pending"
-			_last_plan["reason"] = "已在队列中"
-		else:
-			_last_plan["tactic_status"] = "rejected"
-			_last_plan["reason"] = "已有计策排队，本拍未入队"
-		return
-	var wa = DataManager.get_war_actor(_actor_id)
-	if wa == null:
-		_reject_tactic(tactic, "取不到武将")
-		return
-	if not StaticManager.TACTICS.has(tactic):
-		_reject_tactic(tactic, "不是白兵战战术")
-		return
-	var iTactic = Global.load_script(DataManager.mod_path + "sgz_script/battle/ITactic.gd")
-	var cost = iTactic.get_tactic_cost(wa, tactic)
-	if cost > int(wa.battle_tactic_point):
-		_reject_tactic(tactic, "战术值不足")
-		return
-	if int(wa.get_buff(tactic)["回合数"]) > 0:
-		_reject_tactic(tactic, "同名战术已生效")
-		return
-	_tactic_queue = {
-		"tactic": tactic,
-		"expires_at": OS.get_ticks_msec() + TACTIC_TTL_MS,
-		"plan_tick": plan_tick,
-	}
-	_last_plan["tactic_status"] = "pending"
-	return
-
-func _reject_tactic(tactic: String, reason: String) -> void:
-	_last_plan["tactic"] = tactic
-	_last_plan["tactic_status"] = "rejected"
-	_last_plan["reason"] = reason
-	return
-
-func _try_execute_tactic(bf) -> void:
-	# 验算块必须在排队守卫之前：施计后队列已清空，但通道仍被 _tactic_busy 占着，
-	# 放在守卫之后会让状态永远停在 pending。
-	if _tactic_busy:
-		var now = OS.get_ticks_msec()
-		var elapsed = now - _tactic_sent_at
-		# 若期间已换了新计划，别拿旧施计的凭据去改新计划的状态。
-		var plan_tactic = ""
-		if _last_plan != null and _last_plan.get("tactic") != null:
-			plan_tactic = str(_last_plan.get("tactic"))
-		var owns_plan = _tactic_sent_name != "" and plan_tactic == _tactic_sent_name
-		if elapsed > 10000:
-			# flow 卡住：强制解锁，不能一直占着用计通道。
-			DataManager.unset_env(TACTIC_ACTOR_KEY)
-			DataManager.unset_env(TACTIC_NAME_KEY)
-			if owns_plan:
-				_last_plan["tactic_status"] = "rejected"
-				_last_plan["reason"] = "用计超时"
-			_tactic_busy = false
-			_tactic_sent_name = ""
-		elif elapsed > 500 \
-				and not FlowManager.has_task() \
-				and int(DataManager.get_env_int(CURRENT_STEP_KEY, 0)) in [2, 4, 5, 6]:
-			# 战术流程已走完：核对战术值/状态是否真的变了，再解锁。
-			if owns_plan:
-				var cast = false
-				var wa_now = DataManager.get_war_actor(_actor_id)
-				if wa_now != null:
-					if int(wa_now.battle_tactic_point) < _tactic_points_before:
-						cast = true
-					elif _tactic_sent_name != "挑衅" \
-							and int(wa_now.get_buff(_tactic_sent_name)["回合数"]) > _tactic_buff_before:
-						cast = true
-				_last_plan["tactic_status"] = "applied" if cast else "rejected"
-				_last_plan["reason"] = "" if cast else "用计未生效"
-			_tactic_busy = false
-			_tactic_sent_name = ""
-		return
-	if _tactic_queue == null:
-		return
-	if OS.get_ticks_msec() > int(_tactic_queue["expires_at"]):
-		var expired = str(_tactic_queue["tactic"])
-		_tactic_queue = null
-		_reject_tactic(expired, "用计排队超时")
-		return
-	if FlowManager.has_task():
-		return
-	if not int(DataManager.get_env_int(CURRENT_STEP_KEY, 0)) in [4, 5, 6, 7]:
-		return
-	var scene = SceneManager.current_scene()
-	if scene != null:
-		if scene.battle_state.visible:
-			return
-	if SceneManager.actor_dialog != null and SceneManager.actor_dialog.visible:
-		return
-	if LoadControl.get_view_model() >= 0:
-		return
-	var tactic = str(_tactic_queue["tactic"])
-	_tactic_queue = null
-	var wa = DataManager.get_war_actor(_actor_id)
-	if wa == null:
-		_reject_tactic(tactic, "取不到武将")
-		return
-	if not wa.can_use_tactic():
-		var why = str(DataManager.get_env_str("战斗.战术禁用原因")).strip_edges()
-		_reject_tactic(tactic, why if why != "" else "战术被禁用")
-		return
-	if tactic == "挑衅" and bf != null and bf.solo_disabled():
-		_reject_tactic(tactic, "本场禁用单挑")
-		return
-	if int(wa.get_buff(tactic)["回合数"]) > 0:
-		_reject_tactic(tactic, "同名战术已生效")
-		return
-	var iTactic = Global.load_script(DataManager.mod_path + "sgz_script/battle/ITactic.gd")
-	var cost = int(iTactic.get_tactic_cost(wa, tactic))
-	if cost > int(wa.battle_tactic_point):
-		_reject_tactic(tactic, "战术值不足")
-		return
-	_tactic_points_before = int(wa.battle_tactic_point)
-	_tactic_buff_before = int(wa.get_buff(tactic)["回合数"])
-	DataManager.set_env(TACTIC_ACTOR_KEY, _actor_id)
-	DataManager.set_env(TACTIC_NAME_KEY, tactic)
-	DataManager.set_env("当前武将", _actor_id)
-	DataManager.set_env("值", tactic)
-	_tactic_sent_name = tactic
-	_tactic_sent_at = OS.get_ticks_msec()
-	_tactic_busy = true
-	var added = FlowManager.add_flow("before_AI_tactic")
-	if not added:
-		DataManager.unset_env(TACTIC_ACTOR_KEY)
-		DataManager.unset_env(TACTIC_NAME_KEY)
-		_tactic_busy = false
-		_tactic_sent_at = 0
-		_tactic_sent_name = ""
-		_last_plan["tactic_status"] = "rejected"
-		_last_plan["reason"] = "flow 忙，未执行"
-		return
-	_last_plan["tactic_status"] = "pending"
-	_last_plan["reason"] = ""
-	DataManager.ai_debug_log("B_TACTIC " + tactic, true)
+# 把计划里的作战意图写进 env，交给 BattleIntentExecutor 在每个 AI 行动轮求值：
+# base_orders 落常态命令、triggers 满足条件时覆盖、tactics 满足条件时同步施放。
+# 兼容旧字段 tactic：改写成一条 turn_at_least:0 的立即条件，下一轮行动就能施放。
+func _write_intent(plan: Dictionary) -> void:
+	var intent = {"set": true}
+	for key in ["stance", "base_orders", "triggers", "tactics", "memory", "reasoning"]:
+		if plan.get(key) != null:
+			intent[key] = plan[key]
+	var tactics = intent.get("tactics", [])
+	if typeof(tactics) != TYPE_ARRAY:
+		tactics = []
+	var tactic = ""
+	if plan.get("tactic") != null:
+		tactic = str(plan.get("tactic", "")).strip_edges()
+	if tactic != "":
+		tactics.append({"tactic": tactic, "when": {"kind": "turn_at_least", "value": 0}})
+	if not tactics.empty():
+		intent["tactics"] = tactics
+	DataManager.set_env(INTENT_ENV_KEY.format([_actor_id]), intent)
 	return
 
 func _interval() -> int:
@@ -516,13 +411,11 @@ func _fail(reason: String) -> void:
 func _fallback(reason: String) -> void:
 	# 回退后服务端会话已无意义：发一次 /end，避免僵尸会话占满 MAX_SESSIONS。
 	_close_session()
-	DataManager.unset_env(TACTIC_ACTOR_KEY)
-	DataManager.unset_env(TACTIC_NAME_KEY)
+	# 回退本地后意图不再由 LLM 维护：清掉，避免引擎继续按旧意图落命令。
+	DataManager.unset_env(INTENT_ENV_KEY.format([_actor_id]))
 	_local = true
 	_in_flight = false
 	_opening = false
-	_tactic_queue = null
-	_tactic_busy = false
 	DataManager.ai_debug_log("B_FALLBACK reason=" + reason, true)
 	DataManager.game_trace("[BattleAI] fallback to local: " + reason)
 	return
@@ -542,8 +435,8 @@ func _close_session() -> void:
 
 func end_battle() -> void:
 	_closed = true
-	DataManager.unset_env(TACTIC_ACTOR_KEY)
-	DataManager.unset_env(TACTIC_NAME_KEY)
+	# 正式收场（含换场/读档）把意图一并清掉：下一场从本地规则开始。
+	DataManager.unset_env(INTENT_ENV_KEY.format([_actor_id]))
 	# 重复调用（tick 里 bf 为空会再次进来）不得取消首个 /end 请求。
 	if _session_id == "" and not _in_flight and not _opening:
 		_reset()

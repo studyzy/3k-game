@@ -65,7 +65,7 @@ test("pi 模式：模型输出 JSON 计划，memory 被保存", async () => {
   assert.equal(r.plan.tactic, null);
   assert.equal(s.memory, "压弓");
   assert.equal(model.requests[0].tools.length, 0, "白兵战不再给模型任何工具");
-  assert.ok(model.requests[0].systemPrompt.includes("每隔约 3 秒"));
+  assert.ok(model.requests[0].systemPrompt.includes("作战意图"), "提示词应是作战意图版");
   assert.ok(model.requests[0].userMessage.includes("第 1 拍"));
 });
 
@@ -161,4 +161,3 @@ test("usage：pi 模式每拍返回本拍 token 消耗", async () => {
   assert.ok(r.usage, "必须带 usage");
   assert.ok(r.usage.tokens > 0, "真实调用过模型就必须有 token 消耗");
 });
-

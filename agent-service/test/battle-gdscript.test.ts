@@ -202,7 +202,7 @@ async function startFailingServer(tickCode: number): Promise<{
   };
 }
 
-test("Godot 白兵战 v2 快照 / tick / 计策排队", { timeout: 180000 }, async (t) => {
+test("Godot 白兵战 v3 快照 / tick / 作战意图", { timeout: 180000 }, async (t) => {
   if (!bin) {
     t.skip("未找到 Godot 3.6.3（设置 GODOT3_BIN）");
     return;
@@ -280,13 +280,27 @@ test("Godot 白兵战 v2 快照 / tick / 计策排队", { timeout: 180000 }, asy
       }
     });
 
-    await t.test("tactic：强弩入队并在安全点执行", async () => {
-      const h = startHarness(baseUrl, "tactic");
+    await t.test("intent：计划里的计策写成作战意图，不再由 BattleAgent 直接施计", async () => {
+      const h = startHarness(baseUrl, "intent");
       try {
-        assert.equal((await h.waitFor("BATTLE_TACTIC_FLOW", 25000)).trim(), "before_AI_tactic");
+        assert.equal((await h.waitFor("BATTLE_OPEN", 25000)).trim(), "True", "开会话失败：\n" + h.output().slice(-1500));
+        await sleep(300);
+        if (!h.output().includes("BATTLE_INTENT_DONE=True")) await sleep(700);
         const payload = JSON.parse(marker(h.output(), "BATTLE_PAYLOAD"));
         assert.equal(payload.legal_tactics[0].name, "强弩");
         assert.ok(String(payload.legal_tactics[0].summary).includes("射程"));
+        // stub 每拍都给 legal_tactics[0]；意图里的 tactics 应带上它，when 为立即条件。
+        const intent = JSON.parse(marker(h.output(), "BATTLE_INTENT"));
+        assert.equal(intent.set, true, "意图必须带 set:true：" + JSON.stringify(intent));
+        assert.ok(Array.isArray(intent.tactics), "意图应带 tactics 数组：" + JSON.stringify(intent));
+        const names = intent.tactics.map((x: { tactic?: string }) => x.tactic);
+        assert.ok(names.includes("强弩"), "计划计策应写进意图：" + JSON.stringify(intent.tactics));
+        for (const t of intent.tactics) {
+          assert.equal(t.when.kind, "turn_at_least", "legacy tactic 应转成立即条件：" + JSON.stringify(t));
+          assert.equal(t.when.value, 0);
+        }
+        // 异步队列已删：本脚本不再自己 add_flow 施计。
+        assert.ok(!h.output().includes("BATTLE_TACTIC_FLOW=before_AI_tactic"), "BattleAgent 不应再触发施计流程");
         await h.exit(5000);
         assertNoScriptError(h);
       } finally {
@@ -294,30 +308,15 @@ test("Godot 白兵战 v2 快照 / tick / 计策排队", { timeout: 180000 }, asy
       }
     });
 
-    await t.test("tactic_applied：流程副作用落地后判为 applied", async () => {
-      const h = startHarness(baseUrl, "tactic_applied");
+    await t.test("flow_busy：流程忙时 BattleAgent 也不插队 add_flow", async () => {
+      const h = startHarness(baseUrl, "intent");
       try {
         assert.equal((await h.waitFor("BATTLE_OPEN", 25000)).trim(), "True", "开会话失败：\n" + h.output().slice(-1500));
-        const openedAt = Date.now();
-        await h.waitFor("BATTLE_TACTIC_APPLIED", 20000, "applied");
-        const elapsed = Date.now() - openedAt;
-        assert.ok(elapsed < 2900, "应在下一拍（3 秒）前判定 applied，实际 " + elapsed + "ms");
-        await h.exit(5000);
-        assertNoScriptError(h);
-      } finally {
-        cleanup(h);
-      }
-    });
-
-    await t.test("flow_busy：流程忙时计策只排队，不插队 add_flow", async () => {
-      const h = startHarness(baseUrl, "flow_busy");
-      try {
-        assert.equal((await h.waitFor("BATTLE_OPEN", 25000)).trim(), "True", "开会话失败：\n" + h.output().slice(-1500));
-        assert.equal((await h.waitFor("BATTLE_FLOW_BUSY", 20000)).trim(), "queued");
+        await h.waitFor("BATTLE_INTENT", 20000);
+        await h.exit(2000);
         const flows = JSON.parse(marker(h.output(), "BATTLE_FLOWS"));
         assert.ok(Array.isArray(flows), "BATTLE_FLOWS 应是数组：" + JSON.stringify(flows));
         assert.ok(!flows.includes("before_AI_tactic"), "流程忙时不应入队：" + JSON.stringify(flows));
-        await h.exit(5000);
         assertNoScriptError(h);
       } finally {
         cleanup(h);
@@ -383,17 +382,13 @@ test("Godot 白兵战 v2 快照 / tick / 计策排队", { timeout: 180000 }, asy
       }
     });
 
-    await t.test("queue_ttl：用计排队超时被拒绝", async () => {
-      const h = startHarness(baseUrl, "queue_ttl");
+    await t.test("pacing：两次请求之间不小于 MIN_GAP_MS", async () => {
+      const h = startHarness(baseUrl, "orders");
       try {
-        await h.waitFor("BATTLE_LAST_PLAN", 25000);
-        await h.exit(RUN_TIMEOUT_MS);
-        const plans = h.output().split("\n").filter((l) => l.startsWith("BATTLE_LAST_PLAN="));
-        assert.ok(plans.length > 0, "应至少回喂一次上一拍计划：\n" + h.output().slice(-2000));
-        assert.ok(
-          plans.some((l) => l.includes("用计排队超时")),
-          "应出现「用计排队超时」：\n" + plans.slice(-5).join("\n"),
-        );
+        await h.waitFor("BATTLE_GAP", 25000);
+        const gap = Number(marker(h.output(), "BATTLE_GAP").trim());
+        assert.ok(gap >= 800, "MIN_GAP_MS=800，两次请求间隔不应小于它，实际 " + gap + "ms");
+        await h.exit(5000);
         assertNoScriptError(h);
       } finally {
         cleanup(h);
