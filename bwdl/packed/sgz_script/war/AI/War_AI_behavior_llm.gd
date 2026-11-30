@@ -112,7 +112,7 @@ func _open_session(wv) -> bool:
 	# 记录受控阵营：estimate_move 用它区分「我方看剩余机动力 / 敌方看下轮刷新值」
 	if wv != null:
 		_controlled_wv_id = int(wv.id)
-	var payload = _projector.build(wv)
+	var payload = _projector.build(wv, true)
 	if payload.empty():
 		_mark_local("empty_state")
 		return false

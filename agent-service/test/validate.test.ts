@@ -109,6 +109,13 @@ test("validateToolResult 原样透传含 enemy 的 economy", () => {
   assert.deepEqual((r.economy as any).enemy, { rice: 300, money: 900 });
 });
 
+test("briefing 可选，必须是对象", () => {
+  const req = sampleRequest();
+  assert.doesNotThrow(() => validateTurnRequest({ ...req, briefing: { forces: { mine: 100 } } }));
+  assert.throws(() => validateTurnRequest({ ...req, briefing: "x" }), /briefing/);
+  assert.throws(() => validateTurnRequest({ ...req, briefing: [] }), /briefing/);
+});
+
 test("validateTurnRequest 拒绝非法 side", () => {
   assert.throws(
     () => validateTurnRequest({ ...sampleRequest(), side: "neutral" }),

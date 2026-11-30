@@ -26,6 +26,8 @@ const DEFAULT_BLOCK: String = "平原"
 const OUT_OF_BOUNDS: String = "不可进入"
 
 var _seq: int = 0
+# 战况简报生成器（懒加载）：只在开场请求里用，动作结果不算。
+var _briefing = null
 
 func _init() -> void:
 	_seq = 0
@@ -58,7 +60,8 @@ func build_tool_result(wv, ok: bool, outcome: String, extra: Dictionary = {}) ->
 	return ret
 
 # 生成 /ai/turn 请求体。wv 为当前 AI 方 War_Vstate。
-func build(wv) -> Dictionary:
+# with_briefing 只在开场请求时为 true：简报含 A* 路径计算，动作结果里不该重复算。
+func build(wv, with_briefing: bool = false) -> Dictionary:
 	var wf = DataManager.get_current_war_fight()
 	if wf == null or wv == null:
 		return {}
@@ -182,10 +185,16 @@ func build(wv) -> Dictionary:
 		"units": units,
 		"terrain": _build_terrain(units, map),
 		"economy": economy,
+		"briefing": _ensure_briefing().build(wv, wf, map) if with_briefing else {},
 		"legal_actions": legal,
 		"memory": {},
 		"budget": {},
 	}
+
+func _ensure_briefing():
+	if _briefing == null:
+		_briefing = Global.load_script(DataManager.mod_path + "sgz_script/war/AI/WarBriefing.gd")
+	return _briefing
 
 func _controlled_leader_id(wv) -> int:
 	if wv == null:

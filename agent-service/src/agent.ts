@@ -562,8 +562,11 @@ export function buildUserMessage(req: TurnRequest, memory: Record<string, unknow
     JSON.stringify({ terrain: req.terrain }),
   ].join("\n");
 
-  const dynamicPart = [
-    "本轮次：",
+  const briefingText = req.briefing && Object.keys(req.briefing).length > 0
+    ? "战况简报（引擎真值）：\n" + JSON.stringify(req.briefing)
+    : "";
+
+  const dynamicPart = [briefingText, "本轮次：",
     JSON.stringify({
       turn_key: req.turn_key,
       controlled_vstate_id: controlled,
@@ -586,7 +589,7 @@ export function buildUserMessage(req: TurnRequest, memory: Record<string, unknow
       money: valueOrUnknown(eco.money),
     }),
     "请你进行行动。",
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 
   return [staticPart, "──", dynamicPart].join("\n");
 }

@@ -76,6 +76,9 @@ export function validateTurnRequest(body: unknown): TurnRequest {
   if (!Array.isArray(body.units)) throw new ValidationError("bad_schema", "units must be an array");
   checkTerrain(body.terrain);
   if (!isObject(body.economy)) throw new ValidationError("bad_schema", "economy must be an object");
+  if (body.briefing !== undefined && !isObject(body.briefing)) {
+    throw new ValidationError("bad_schema", "briefing must be an object");
+  }
   if (!Array.isArray(body.legal_actions) || body.legal_actions.length === 0) {
     throw new ValidationError("bad_schema", "legal_actions must be a non-empty array");
   }

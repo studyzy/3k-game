@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { budgetFor } from "../src/config.ts";
-import { startTurn } from "../src/agent.ts";
+import { buildUserMessage, startTurn } from "../src/agent.ts";
 import { GODOT_IDLE_TIMEOUT_MS, toolResult } from "./fixture.ts";
 import { sessionStore, turnStore } from "../src/session.ts";
 import { traceStore } from "../src/trace.ts";
@@ -38,6 +38,19 @@ async function drive(base: string, sessionId: string, max = 10) {
   }
   throw new Error("回合未在预期动作数内结束");
 }
+
+test("开场 user message：有 briefing 才带「战况简报」，缺省/空对象都不带", () => {
+  const plain = buildUserMessage(sampleRequest(), null);
+  assert.doesNotMatch(plain, /战况简报/);
+  const empty = buildUserMessage({ ...sampleRequest(), briefing: {} }, null);
+  assert.doesNotMatch(empty, /战况简报/);
+  const withBriefing = buildUserMessage(
+    { ...sampleRequest(), briefing: { "兵力": { "我": 100, "敌": 80 } } },
+    null,
+  );
+  assert.match(withBriefing, /战况简报（引擎真值）：/);
+  assert.match(withBriefing, /"我":100/);
+});
 
 test("空闲超时与 Godot 侧常量一致（30s）", () => {
   for (const diff of [2, 3, 4]) {

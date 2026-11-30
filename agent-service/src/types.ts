@@ -42,6 +42,14 @@ export interface Budget {
   idle_timeout_ms: number;
 }
 
+/**
+ * 引擎算好的战况简报（兵力/粮草/城门/可达/威胁），只在开场请求里下发。
+ * 结构由 WarBriefing.gd 给出，key 是中文，服务端不解释内容，只原样喂给 LLM。
+ */
+export interface WarBriefing {
+  [key: string]: unknown;
+}
+
 /** 开场请求：Godot 开启一个 AI 回合会话。 */
 export interface TurnRequest {
   state_version: number;
@@ -57,6 +65,8 @@ export interface TurnRequest {
   /** 地形：只列非平原格 [x, y, "地形名"]；未列出的格子一律是平原。整局战斗不变，只下发一次。 */
   terrain: TerrainCell[];
   economy: Record<string, unknown>;
+  /** 战况简报：仅开场请求携带，动作结果不带。旧请求体可缺省。 */
+  briefing?: WarBriefing;
   legal_actions: LegalAction[];
   memory?: Record<string, unknown>;
   budget?: Partial<Budget>;
