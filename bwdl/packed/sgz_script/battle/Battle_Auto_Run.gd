@@ -7,6 +7,8 @@ var player_control
 var ai_control
 # 修改：AI Agent 接入（白兵战）
 var battle_agent = null
+# 新增：AI Agent 接入（白兵战）意图执行层——按意图求值落命令/计策
+var intent_executor = null
 
 var trace = false
 
@@ -27,6 +29,9 @@ func _init() -> void:
 	battle_agent = null
 	if DataManager.ai_agent_mode:
 		battle_agent = Global.load_script(DataManager.mod_path+"sgz_script/battle/AI/BattleAgent.gd")
+		intent_executor = Global.load_script(DataManager.mod_path + "sgz_script/battle/AI/BattleIntentExecutor.gd")
+	else:
+		intent_executor = null
 	DataManager.ai_debug_log("B_INIT ai_agent_mode={0} agent={1}".format([
 		str(DataManager.ai_agent_mode), str(battle_agent != null),
 	]), true)
@@ -275,12 +280,20 @@ func _process(delta: float) -> void:
 					#前进后退状态更改
 					var changed = ai_control.think_about_order(wa.actorId)
 					bf.set_unit_state(wa.actorId, changed)
+				elif intent_executor != null and intent_executor.has_intent(wa.actorId):
+					# 新增：AI Agent 接入（白兵战）按意图落命令；无意图时保持 BattleAgent 已落的 plan.orders
+					intent_executor.apply(wa.actorId, bf)
 				# 尝试发动主动技（不交给 LLM）
 				if ai_control.think_about_active_skill(wa.actorId):
 					FlowManager.add_flow("wait_AI_active_skill")
 					wait_for_AI_active_skill()
 					return
 				if managed:
+					if intent_executor != null:
+						var due = intent_executor.due_tactic(wa.actorId, bf)
+						if due != "" and intent_executor.fire_tactic(wa.actorId, due):
+							DataManager.ai_debug_log("B_INTENT_TACTIC " + due, true)
+							return
 					continue
 				var considerTactic = false
 				# 检查敌人状态
