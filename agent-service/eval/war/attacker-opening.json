@@ -1,0 +1,251 @@
+{
+  "name": "攻方开局：粮草充足，敌守军按兵不动未出城",
+  "request": {
+    "state_version": 1,
+    "visibility": "omniscient",
+    "static_bundle_id": "v1",
+    "diffculities": 4,
+    "ai_agent_mode": true,
+    "turn_key": "w5-d3-s1",
+    "controlled_vstate_id": 5,
+    "side": "attacker",
+    "session_id": "eval-attacker-opening",
+    "units": [
+      {
+        "id": 501,
+        "name": "夏侯惇",
+        "vstate": 5,
+        "pos": [
+          10,
+          5
+        ],
+        "ap": 17,
+        "ap_max": 19,
+        "poker": 2,
+        "soldiers": 2800,
+        "main": true,
+        "troops": "平",
+        "hp": 85,
+        "hp_max": 60,
+        "power": 90,
+        "wisdom": 62,
+        "attrs": {
+          "体": 85,
+          "武": 90,
+          "知": 62,
+          "德": 72,
+          "政": 50,
+          "忠": 100,
+          "统": 88,
+          "胆": 88
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "长枪，攻：16，重：9，类型：枪",
+          "防具": "铁甲，防：14，重：10",
+          "道具": "-",
+          "坐骑": "大宛，马力：9，机动：3"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      },
+      {
+        "id": 502,
+        "name": "曹仁",
+        "vstate": 5,
+        "pos": [
+          8,
+          6
+        ],
+        "ap": 14,
+        "ap_max": 19,
+        "poker": 2,
+        "soldiers": 2200,
+        "main": false,
+        "troops": "平",
+        "hp": 80,
+        "hp_max": 60,
+        "power": 84,
+        "wisdom": 66,
+        "attrs": {
+          "体": 80,
+          "武": 84,
+          "知": 66,
+          "德": 74,
+          "政": 58,
+          "忠": 100,
+          "统": 86,
+          "胆": 72
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "长枪，攻：15，重：8，类型：枪",
+          "防具": "铁甲，防：14，重：10",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": [
+          {
+            "name": "固守",
+            "ap_cost": 5
+          }
+        ]
+      },
+      {
+        "id": 601,
+        "name": "徐盛",
+        "vstate": 2,
+        "pos": [
+          10,
+          10
+        ],
+        "ap": 19,
+        "ap_max": 19,
+        "poker": 2,
+        "soldiers": 2000,
+        "main": true,
+        "troops": "平",
+        "hp": 78,
+        "hp_max": 60,
+        "power": 80,
+        "wisdom": 70,
+        "attrs": {
+          "体": 78,
+          "武": 80,
+          "知": 70,
+          "德": 68,
+          "政": 52,
+          "忠": 100,
+          "统": 84,
+          "胆": 80
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "长枪，攻：15，重：8，类型：枪",
+          "防具": "铁甲，防：14，重：10",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      },
+      {
+        "id": 602,
+        "name": "丁奉",
+        "vstate": 2,
+        "pos": [
+          8,
+          10
+        ],
+        "ap": 19,
+        "ap_max": 19,
+        "poker": 1,
+        "soldiers": 1500,
+        "main": false,
+        "troops": "平",
+        "hp": 74,
+        "hp_max": 60,
+        "power": 82,
+        "wisdom": 58,
+        "attrs": {
+          "体": 74,
+          "武": 82,
+          "知": 58,
+          "德": 58,
+          "政": 40,
+          "忠": 100,
+          "统": 78,
+          "胆": 84
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "大刀，攻：14，重：6，类型：刀",
+          "防具": "皮甲，防：8，重：5",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      }
+    ],
+    "terrain": [
+      [
+        10,
+        9,
+        "城门"
+      ],
+      [
+        9,
+        9,
+        "城墙"
+      ],
+      [
+        11,
+        9,
+        "城墙"
+      ],
+      [
+        10,
+        12,
+        "太守府"
+      ],
+      [
+        11,
+        12,
+        "太守府房门"
+      ]
+    ],
+    "economy": {
+      "rice": 900,
+      "money": 1400,
+      "day": 3,
+      "max_days": 30,
+      "attacker_vstate": 5,
+      "main_city_pos": [
+        10,
+        12
+      ],
+      "enemy": {
+        "rice": 700,
+        "money": 800
+      }
+    },
+    "legal_actions": [
+      {
+        "id": "r1",
+        "tool": "retreat",
+        "actor": 502,
+        "city": 0,
+        "cost": {}
+      },
+      {
+        "id": "e501",
+        "tool": "end",
+        "actor": 501,
+        "cost": {}
+      }
+    ]
+  },
+  "assert": {
+    "must_tools": [
+      "move"
+    ]
+  }
+}

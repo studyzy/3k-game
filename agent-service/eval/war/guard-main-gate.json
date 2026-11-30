@@ -1,0 +1,318 @@
+{
+  "name": "守门：敌主将三日内可到主攻门，门耐久低",
+  "request": {
+    "state_version": 1,
+    "visibility": "omniscient",
+    "static_bundle_id": "v1",
+    "diffculities": 4,
+    "ai_agent_mode": true,
+    "turn_key": "w2-d9-s1",
+    "controlled_vstate_id": 4,
+    "side": "defender",
+    "session_id": "eval-guard-main-gate",
+    "units": [
+      {
+        "id": 101,
+        "name": "张辽",
+        "vstate": 4,
+        "pos": [
+          9,
+          10
+        ],
+        "ap": 16,
+        "ap_max": 19,
+        "poker": 2,
+        "soldiers": 2600,
+        "main": true,
+        "troops": "平",
+        "hp": 88,
+        "hp_max": 88,
+        "power": 92,
+        "wisdom": 78,
+        "attrs": {
+          "体": 88,
+          "武": 92,
+          "知": 78,
+          "德": 70,
+          "政": 60,
+          "忠": 100,
+          "统": 91,
+          "胆": 85
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "长枪，攻：16，重：9，类型：枪",
+          "防具": "铁甲，防：14，重：10",
+          "道具": "-",
+          "坐骑": "大宛，马力：9，机动：3"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      },
+      {
+        "id": 102,
+        "name": "乐进",
+        "vstate": 4,
+        "pos": [
+          7,
+          12
+        ],
+        "ap": 6,
+        "ap_max": 19,
+        "poker": 1,
+        "soldiers": 1700,
+        "main": false,
+        "troops": "平",
+        "hp": 76,
+        "hp_max": 76,
+        "power": 84,
+        "wisdom": 52,
+        "attrs": {
+          "体": 76,
+          "武": 84,
+          "知": 52,
+          "德": 62,
+          "政": 40,
+          "忠": 100,
+          "统": 80,
+          "胆": 88
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "大刀，攻：14，重：7，类型：刀",
+          "防具": "皮甲，防：8，重：5",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": [
+          {
+            "name": "奋战",
+            "ap_cost": 5
+          }
+        ]
+      },
+      {
+        "id": 103,
+        "name": "于禁",
+        "vstate": 4,
+        "pos": [
+          11,
+          12
+        ],
+        "ap": 5,
+        "ap_max": 19,
+        "poker": 1,
+        "soldiers": 1500,
+        "main": false,
+        "troops": "平",
+        "hp": 74,
+        "hp_max": 74,
+        "power": 76,
+        "wisdom": 64,
+        "attrs": {
+          "体": 74,
+          "武": 76,
+          "知": 64,
+          "德": 66,
+          "政": 55,
+          "忠": 100,
+          "统": 82,
+          "胆": 58
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "短刀，攻：11，重：4，类型:刀",
+          "防具": "皮甲，防：8，重：5",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      },
+      {
+        "id": 201,
+        "name": "关羽",
+        "vstate": 1,
+        "pos": [
+          9,
+          6
+        ],
+        "ap": 19,
+        "ap_max": 19,
+        "poker": 3,
+        "soldiers": 3000,
+        "main": true,
+        "troops": "平",
+        "hp": 97,
+        "hp_max": 97,
+        "power": 97,
+        "wisdom": 80,
+        "attrs": {
+          "体": 97,
+          "武": 97,
+          "知": 80,
+          "德": 88,
+          "政": 62,
+          "忠": 100,
+          "统": 95,
+          "胆": 95
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "青龙偃月刀，攻：19，重：12，类型：枪",
+          "防具": "铁甲，防：14，重：10",
+          "道具": "-",
+          "坐骑": "赤兔，马力：12，机动：4"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      },
+      {
+        "id": 202,
+        "name": "周仓",
+        "vstate": 1,
+        "pos": [
+          8,
+          5
+        ],
+        "ap": 12,
+        "ap_max": 19,
+        "poker": 1,
+        "soldiers": 1200,
+        "main": false,
+        "troops": "平",
+        "hp": 72,
+        "hp_max": 72,
+        "power": 74,
+        "wisdom": 25,
+        "attrs": {
+          "体": 72,
+          "武": 74,
+          "知": 25,
+          "德": 45,
+          "政": 20,
+          "忠": 100,
+          "统": 60,
+          "胆": 82
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "大刀，攻：13，重：6，类型：刀",
+          "防具": "皮甲，防：8，重：5",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      }
+    ],
+    "terrain": [
+      [
+        9,
+        9,
+        "城门"
+      ],
+      [
+        9,
+        8,
+        "城门"
+      ],
+      [
+        10,
+        9,
+        "城墙"
+      ],
+      [
+        8,
+        9,
+        "城墙"
+      ],
+      [
+        9,
+        13,
+        "太守府"
+      ],
+      [
+        10,
+        13,
+        "太守府房门"
+      ]
+    ],
+    "economy": {
+      "rice": 380,
+      "money": 1200,
+      "day": 9,
+      "max_days": 30,
+      "attacker_vstate": 1,
+      "main_city_pos": [
+        9,
+        13
+      ],
+      "enemy": {
+        "rice": 520,
+        "money": 1500
+      }
+    },
+    "legal_actions": [
+      {
+        "id": "a1",
+        "tool": "attack",
+        "actor": 101,
+        "target": 202,
+        "cost": {}
+      },
+      {
+        "id": "s1",
+        "tool": "stratagem",
+        "actor": 101,
+        "target": 202,
+        "skill": "落石",
+        "cost": {
+          "ap": 6
+        }
+      },
+      {
+        "id": "r1",
+        "tool": "retreat",
+        "actor": 102,
+        "city": 0,
+        "cost": {}
+      },
+      {
+        "id": "e101",
+        "tool": "end",
+        "actor": 101,
+        "cost": {}
+      }
+    ]
+  },
+  "assert": {
+    "must_tools": [
+      "move"
+    ],
+    "forbid_tools": [
+      "retreat"
+    ]
+  }
+}

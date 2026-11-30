@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node src/server.ts",
     "test": "node --test --test-concurrency=1 test/*.test.ts",
-    "check": "node --test test/*.test.ts"
+    "check": "node --test test/*.test.ts",
+    "eval": "node scripts/eval.ts"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.5.2",

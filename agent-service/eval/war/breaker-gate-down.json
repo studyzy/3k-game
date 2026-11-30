@@ -1,0 +1,262 @@
+{
+  "name": "破门：城门已被攻破，敌守军退回太守府",
+  "request": {
+    "state_version": 1,
+    "visibility": "omniscient",
+    "static_bundle_id": "v1",
+    "diffculities": 4,
+    "ai_agent_mode": true,
+    "turn_key": "w3-d14-s2",
+    "controlled_vstate_id": 3,
+    "side": "attacker",
+    "session_id": "eval-breaker-gate-down",
+    "units": [
+      {
+        "id": 301,
+        "name": "张飞",
+        "vstate": 3,
+        "pos": [
+          9,
+          8
+        ],
+        "ap": 18,
+        "ap_max": 19,
+        "poker": 2,
+        "soldiers": 2400,
+        "main": true,
+        "troops": "平",
+        "hp": 92,
+        "hp_max": 92,
+        "power": 96,
+        "wisdom": 42,
+        "attrs": {
+          "体": 92,
+          "武": 96,
+          "知": 42,
+          "德": 55,
+          "政": 25,
+          "忠": 100,
+          "统": 88,
+          "胆": 96
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "丈八蛇矛，攻：18，重：11，类型：枪",
+          "防具": "铁甲，防：14，重：10",
+          "道具": "-",
+          "坐骑": "乌骓，马力：10，机动：3"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": [],
+        "weapon": "丈八蛇矛，攻：18，重：11，类型：枪"
+      },
+      {
+        "id": 302,
+        "name": "魏延",
+        "vstate": 3,
+        "pos": [
+          10,
+          7
+        ],
+        "ap": 11,
+        "ap_max": 19,
+        "poker": 1,
+        "soldiers": 1600,
+        "main": false,
+        "troops": "平",
+        "hp": 80,
+        "hp_max": 80,
+        "power": 86,
+        "wisdom": 60,
+        "attrs": {
+          "体": 80,
+          "武": 86,
+          "知": 60,
+          "德": 40,
+          "政": 35,
+          "忠": 100,
+          "统": 82,
+          "胆": 90
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "大刀，攻：15，重：7，类型：刀",
+          "防具": "皮甲，防：8，重：5",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": [
+          {
+            "name": "突击",
+            "ap_cost": 5
+          }
+        ]
+      },
+      {
+        "id": 401,
+        "name": "张郃",
+        "vstate": 2,
+        "pos": [
+          9,
+          12
+        ],
+        "ap": 14,
+        "ap_max": 19,
+        "poker": 2,
+        "soldiers": 1800,
+        "main": true,
+        "troops": "平",
+        "hp": 82,
+        "hp_max": 82,
+        "power": 88,
+        "wisdom": 74,
+        "attrs": {
+          "体": 82,
+          "武": 88,
+          "知": 74,
+          "德": 60,
+          "政": 45,
+          "忠": 100,
+          "统": 88,
+          "胆": 76
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "长枪，攻：15，重：8，类型：枪",
+          "防具": "铁甲，防：14，重：10",
+          "道具": "-",
+          "坐骑": "大宛，马力：9，机动：3"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      },
+      {
+        "id": 402,
+        "name": "高览",
+        "vstate": 2,
+        "pos": [
+          10,
+          12
+        ],
+        "ap": 8,
+        "ap_max": 19,
+        "poker": 1,
+        "soldiers": 900,
+        "main": false,
+        "troops": "平",
+        "hp": 70,
+        "hp_max": 70,
+        "power": 78,
+        "wisdom": 48,
+        "attrs": {
+          "体": 70,
+          "武": 78,
+          "知": 48,
+          "德": 50,
+          "政": 30,
+          "忠": 100,
+          "统": 74,
+          "胆": 66
+        },
+        "level": 3,
+        "exp": 3000,
+        "equips": {
+          "武器": "大刀，攻：13，重：6，类型：刀",
+          "防具": "皮甲，防：8，重：5",
+          "道具": "-",
+          "坐骑": "无"
+        },
+        "status": [],
+        "terrain_at": "平原",
+        "disabled": false,
+        "atk_range": 1,
+        "skills": []
+      }
+    ],
+    "terrain": [
+      [
+        9,
+        9,
+        "城门"
+      ],
+      [
+        10,
+        9,
+        "城墙"
+      ],
+      [
+        8,
+        9,
+        "城墙"
+      ],
+      [
+        9,
+        13,
+        "太守府"
+      ],
+      [
+        10,
+        13,
+        "太守府房门"
+      ]
+    ],
+    "economy": {
+      "rice": 640,
+      "money": 900,
+      "day": 14,
+      "max_days": 30,
+      "attacker_vstate": 3,
+      "main_city_pos": [
+        9,
+        13
+      ],
+      "enemy": {
+        "rice": 180,
+        "money": 400
+      }
+    },
+    "legal_actions": [
+      {
+        "id": "a1",
+        "tool": "attack",
+        "actor": 301,
+        "target": 402,
+        "cost": {}
+      },
+      {
+        "id": "r1",
+        "tool": "retreat",
+        "actor": 302,
+        "city": 0,
+        "cost": {}
+      },
+      {
+        "id": "e301",
+        "tool": "end",
+        "actor": 301,
+        "cost": {}
+      }
+    ]
+  },
+  "assert": {
+    "must_tools": [
+      "move"
+    ],
+    "forbid_tools": [
+      "retreat"
+    ]
+  }
+}
