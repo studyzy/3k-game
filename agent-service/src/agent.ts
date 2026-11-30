@@ -12,7 +12,8 @@ import { fauxProvider, fauxAssistantMessage, fauxToolCall } from "@earendil-work
 import type { Budget, LegalAction, TurnRequest } from "./types.ts";
 import { budgetFor, type ServiceConfig } from "./config.ts";
 import { buildTools, ACT_TOOL_NAMES, READ_TOOL_NAMES, type LiveState } from "./tools.ts";
-import { turnStore, sessionStore, type TurnSession } from "./session.ts";
+import { turnStore, type TurnSession } from "./session.ts";
+import { campaignStore, type CampaignPlan } from "./campaign-store.ts";
 import { createCustomRuntime } from "./llm.ts";
 import { traceStore, traceTools, type DecisionTrace } from "./trace.ts";
 import { apLeftOf, apTotalOf, metricsFromTrace } from "./metrics.ts";
@@ -150,8 +151,9 @@ async function runTurn(
 ): Promise<void> {
   const req = session.req;
   const t0 = Date.now();
-  const memory = budget.allow_memory ? sessionStore.get(req.session_id) : null;
-  const userMessage = opts.mode === "mock" ? "" : buildUserMessage(req, memory);
+  const memory = null;
+  const campaign = campaignStore.get(req.campaign_key, req.controlled_vstate_id);
+  const userMessage = opts.mode === "mock" ? "" : buildUserMessage(req, memory, campaign);
   tr.user_message = userMessage;
   if (userMessage) traceStore.add(tr, "user", { text: userMessage });
 
@@ -163,14 +165,6 @@ async function runTurn(
       return;
     }
     await piTurn(session, budget, opts, tr);
-    if (session.finished && budget.allow_memory) {
-      const last = session.actions[session.actions.length - 1];
-      sessionStore.update(
-        req.session_id,
-        last?.reasoning || session.reason,
-        last ? `${last.tool} ${last.actor}` : "no action",
-      );
-    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     traceStore.add(tr, "error", { text: message, ok: false });
@@ -295,7 +289,9 @@ function createRealRuntime(config: ServiceConfig, env: Record<string, string | u
 // 开场消息分两段：── 之前是静态段（身份 + 地图），一场战斗内逐字节不变，
 // 顶在 prompt 最前面命中 DeepSeek 自动前缀缓存；之后的所有内容逐轮变化。
 // 任何动态字段漏进静态段都会让缓存整段失效，改动时务必保持这条分界。
-export function buildUserMessage(req: TurnRequest, memory: Record<string, unknown> | null): string {
+export function buildUserMessage(
+  req: TurnRequest, memory: Record<string, unknown> | null, campaign: CampaignPlan | null = null,
+): string {
   const eco = (req.economy ?? {}) as Record<string, unknown>;
   const enemyRaw = eco.enemy;
   const enemy = typeof enemyRaw === "object" && enemyRaw !== null && !Array.isArray(enemyRaw)
@@ -315,7 +311,11 @@ export function buildUserMessage(req: TurnRequest, memory: Record<string, unknow
     ? "战况简报（引擎真值）：\n" + JSON.stringify(req.briefing)
     : "";
 
-  const dynamicPart = [briefingText, "本轮次：",
+  const campaignText = campaign
+    ? "你上回合定下的战役计划：" + JSON.stringify(campaign)
+    : "（这是一场新战役，还没有战役计划）";
+
+  const dynamicPart = [briefingText, campaignText, "本轮次：",
     JSON.stringify({
       turn_key: req.turn_key,
       controlled_vstate_id: controlled,

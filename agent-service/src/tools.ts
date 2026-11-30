@@ -9,6 +9,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Budget, LegalAction, SettlementOutcome, TerrainCell, ToolName } from "./types.ts";
 import type { TurnSession } from "./session.ts";
 import { validateAction } from "./validate.ts";
+import { campaignStore, type CampaignPlan } from "./campaign-store.ts";
 
 export interface LiveState {
   units: Array<Record<string, unknown>>;
@@ -614,13 +615,31 @@ export function buildTools(
     ].join(""),
     parameters: {
       type: "object",
-      properties: { reason: { type: "string", description: "为什么结束本回合" } },
+      properties: {
+        reason: { type: "string", description: "为什么结束本回合" },
+        campaign: {
+          type: "object",
+          description: "本回合定下的战役计划，下一回合开场会原样回给你（plan≤600字）",
+          properties: {
+            mode: { type: "string", description: "斩首/强攻/磨盘/守府/抢粮" },
+            plan: { type: "string", description: "两三句话的作战计划（目标、路线、先后）" },
+            assignments: { type: "object", description: "每个武将的任务，键是武将 id 字符串" },
+            notes: { type: "string", description: "要记住的坑（敌方强将位置、粮草余量等）" },
+          },
+          additionalProperties: false,
+        },
+      },
       required: ["reason"],
       additionalProperties: false,
     },
     execute: async (_id, params) => {
       const reason = typeof params.reason === "string" ? params.reason : "agent 判定无可行动";
       state.ended = { reason };
+      campaignStore.update(
+        session.req.campaign_key,
+        session.req.controlled_vstate_id,
+        clampCampaign(params.campaign),
+      );
       return { ...result({ ended: true, reason }), terminate: true };
     },
   };
@@ -631,6 +650,27 @@ export function buildTools(
       estimate_attack, move, move_to, attack, stratagem, retreat, end,
     ],
     state,
+  };
+}
+
+function clipText(v: unknown, max: number): string {
+  return typeof v === "string" ? Array.from(v).slice(0, max).join("") : "";
+}
+
+/** 只保留模型该记的东西，并且限长：战役记忆会进每一回合的提示词。 */
+export function clampCampaign(raw: unknown): CampaignPlan {
+  const c = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const assignments: Record<string, string> = {};
+  const src = (typeof c.assignments === "object" && c.assignments !== null ? c.assignments : {}) as Record<string, unknown>;
+  for (const [k, v] of Object.entries(src).slice(0, 8)) {
+    if (typeof v !== "string") continue;
+    assignments[String(k).slice(0, 12)] = clipText(v, 80);
+  }
+  return {
+    mode: clipText(c.mode, 20),
+    plan: clipText(c.plan, 600),
+    assignments,
+    notes: clipText(c.notes, 200),
   };
 }
 

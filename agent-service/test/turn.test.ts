@@ -10,6 +10,7 @@ import { budgetFor, BUDGETS } from "../src/config.ts";
 import { TurnSession, turnStore, sessionStore } from "../src/session.ts";
 import { traceStore } from "../src/trace.ts";
 import { buildTools, TOOL_NAMES, ACT_TOOL_NAMES, READ_TOOL_NAMES } from "../src/tools.ts";
+import { campaignStore } from "../src/campaign-store.ts";
 import { scriptedModel, calls, toolCall, text, testConfig } from "./harness.ts";
 import { sampleRequest, GODOT_IDLE_TIMEOUT_MS, toolResult } from "./fixture.ts";
 
@@ -18,6 +19,7 @@ const HIGH = sampleRequest({ diffculities: 4, session_id: "turn-high" });
 function fresh() {
   turnStore.clear();
   sessionStore.clear();
+  campaignStore.clear();
   traceStore.clear();
 }
 
@@ -63,10 +65,27 @@ test("end 是唯一终止工具；动作工具不终止循环", () => {
   };
   const { tools } = buildTools(live, session, budgetFor(3));
   const endTool = tools.find((t) => t.name === "end")!;
-  // end 的工具定义参数里只有 reason
-  assert.deepEqual(Object.keys(endTool.parameters.properties ?? {}), ["reason"]);
+  // end 的工具定义参数里是 reason + campaign（战役计划）
+  assert.deepEqual(Object.keys(endTool.parameters.properties ?? {}), ["reason", "campaign"]);
   // 动作工具在 ACT_TOOL_NAMES 内，end 不在
   assert.ok(!(ACT_TOOL_NAMES as readonly string[]).includes("end"));
+});
+
+test("end 里的 campaign 会被记住，下一回合 user message 回喂", async () => {
+  const req = sampleRequest({ diffculities: 4, campaign_key: "c1-v2-c3-v4" });
+  const { session } = openWith((ctx) => calls(toolCall("end", {
+    reason: "打完了",
+    campaign: { mode: "强攻", plan: "明天抢东门", assignments: { "12": "守东门" }, notes: "敌将张辽在东" },
+  })), req);
+  const done = await takeAction(session);
+  assert.equal(done.type, "end");
+  const { buildUserMessage } = await import("../src/agent.ts");
+  const { campaignStore } = await import("../src/campaign-store.ts");
+  const msg = buildUserMessage(sampleRequest({ campaign_key: "c1-v2-c3-v4" }), null,
+    campaignStore.get("c1-v2-c3-v4", 2));
+  assert.match(msg, /你上回合定下的战役计划/);
+  assert.match(msg, /明天抢东门/);
+  campaignStore.clear();
 });
 
 test("会话内可以连续执行多个动作（一回合一个会话）", async () => {

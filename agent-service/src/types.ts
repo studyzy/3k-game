@@ -56,6 +56,8 @@ export interface TurnRequest {
   visibility: "omniscient";
   static_bundle_id: string;
   turn_key: string;
+  /** 战役标识：同一场战争内稳定不变，用于跨回合回喂战役计划。 */
+  campaign_key?: string;
   controlled_vstate_id: number;
   /** 我方为攻方还是守方，复用白兵战 side 取值；旧请求体可缺省。 */
   side?: "attacker" | "defender";

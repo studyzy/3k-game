@@ -177,6 +177,8 @@ func build(wv, with_briefing: bool = false) -> Dictionary:
 		"visibility": "omniscient",
 		"static_bundle_id": "v1",
 		"turn_key": "w{0}-d{1}-s{2}".format([wv.id, wf.date, DataManager.war_control_sort_no]),
+		# 战役标识：整场战争稳定不变（不含日期/控制序号），用于跨回合回喂战役计划。
+		"campaign_key": "c{0}-v{1}-c{2}-v{3}".format([wf.fromCityId, wf.fromVstateId, wf.targetCityId, wf.targetVstateId]),
 		"controlled_vstate_id": controlled_id,
 		"diffculities": DataManager.diffculities,
 		# 修改：AI Agent 接入——标识本次请求来自「大模型」难度，便于服务端审计
