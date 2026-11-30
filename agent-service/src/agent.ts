@@ -638,7 +638,8 @@ async function piTurn(
           return { block: true, reason: "max_tool_calls exceeded", terminate: true };
         }
       }
-      if (state.executed >= budget.max_actions) {
+      // end 不是动作，不该被动作额度拦下：拦住它反而拿不到模型自己的收尾理由。
+      if (toolCall.name !== "end" && state.executed >= budget.max_actions) {
         return { block: true, reason: "max_actions exceeded", terminate: true };
       }
       return undefined;
@@ -653,7 +654,7 @@ async function piTurn(
     },
     finishTurn: async () => {
       if (state.ended) return { action: "end" };
-      // 额度用尽属于「正常收尾」而不是失败：动作已经合法执行过，
+      // 额度用尽属于「正常收尾」而不是失败：已执行的动作都是合法的，
       // 若在这里不 finish，prompt() 返回后会走 422，整回合剩余全部回退 hard。
       if (state.executed >= budget.max_actions) {
         session.finish("动作额度用尽，自动结束本回合");

@@ -325,7 +325,29 @@ test("max_actions 预算用尽：自动正常结束，不判失败", async () =>
   assert.equal(done.type, "end", "额度用尽应正常收尾，不能走 422 回退");
   assert.equal(session.finished, true);
   assert.match(done.reason ?? "", /动作额度用尽/);
-  assert.ok(session.actions.length <= 2, `实际执行 ${session.actions.length} 个动作，超出预算`);
+  assert.equal(session.actions.length, 2, "额度应恰好可执行 2 个动作，不能少也不能超");
+});
+
+test("同一批里动作超额时 end 不被拦下：保留模型自己的收尾理由", async () => {
+  // 模型常把「最后一个动作 + end」放在同一条消息里；end 不是动作，不该被额度拦。
+  const req = sampleRequest({ diffculities: 4, budget: { max_actions: 1 } });
+  const { session } = openWith(
+    (ctx) => (ctx.callIndex === 0
+      ? calls(
+        toolCall("move", { actor: 12, path: [[8, 15]], reasoning: "推进" }),
+        toolCall("end", { reason: "已推进到位" }),
+      )
+      : calls(toolCall("end", { reason: "x" }))),
+    req,
+  );
+  const a1 = await takeAction(session);
+  assert.equal(a1.type, "action");
+  assert.equal(a1.action.tool, "move");
+  session.submitResult(a1.action.seq, toolResult(a1.action.seq, a1.action.action));
+  const done = await takeAction(session);
+  assert.equal(done.type, "end");
+  assert.equal(done.reason, "已推进到位", "end 不该被动作额度拦下");
+  assert.equal(session.actions.length, 1);
 });
 
 test("max_turns 预算用尽：自动正常结束，不判失败", async () => {
