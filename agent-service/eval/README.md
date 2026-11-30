@@ -1,13 +1,22 @@
-# 固定局面 eval（战争 Agent）
+# 固定局面 eval（战争 Agent / 白兵战 Agent）
 
-用**真实 LLM**打固定局面的一个回合，检查它是否做出该做的动作。用来在改提示词 / 工具后快速发现能力回退。
+用**真实 LLM**打固定局面，检查它是否做出该做的决策。用来在改提示词 / 工具后快速发现能力回退。
+
+两套 Agent 各有一批局面，用 `--kind` 分流（默认 `war`，行为与以前完全一致）：
+
+| `--kind` | 目录 | 驱动方式 |
+|---|---|---|
+| `war`（默认） | `eval/war/*.json` | 一个 AI 回合 = 一个会话，模型调工具直到 `end` |
+| `battle` | `eval/battle/*.json` | 一拍：快照进，作战意图（stance/base_orders/triggers/tactics）出 |
 
 ## 运行
 
 ```bash
 cd agent-service
-npm run eval -- --dir eval/war --runs 1     # 每个局面跑 1 次
-npm run eval -- --dir eval/war --runs 3     # 每个局面跑 3 次，看稳定性
+npm run eval -- --dir eval/war --runs 1            # 战争：每个局面跑 1 次
+npm run eval -- --runs 3                           # 战争：跑 3 次看稳定性（--dir 默认 eval/war）
+npm run eval -- --kind battle                      # 白兵战：eval/battle 下每个局面一拍
+npm run eval -- --kind battle --runs 3             # 白兵战：跑 3 次，看通过率
 ```
 
 `npm run eval` 用 `node --env-file-if-exists=.env` 启动，会自动加载 `agent-service/.env`，文件不存在也不报错。需要：
@@ -88,3 +97,71 @@ LLM_MODEL=...
 | `war/breaker-gate-down.json` | 攻方：城门已破，敌守军退回太守府 | `move` | `retreat`（主将 301） |
 | `war/attacker-opening.json` | 攻方开局：粮草充足，敌守军未出城 | `move`，动作 2..12 | — |
 | `war/decaptitate.json` | 敌主将刘备体力低且与我方吕布相邻 | `attack` 指向 801 | — |
+
+---
+
+# 白兵战局面（`--kind battle`）
+
+```bash
+cd agent-service
+npm run eval -- --kind battle            # 读 eval/battle，每个局面跑 1 次
+npm run eval -- --kind battle --runs 3   # 跑 3 次，统计通过率
+```
+
+同样需要 `.env` 里的 `LLM_BASE_URL / LLM_API_KEY / LLM_MODEL`。**没有 key 时每个局面都会 FAIL（tick 失败：缺少 OPENAI_API_KEY），退出码 1**，这是预期行为，不要拿它当「回归」。
+
+## 驱动方式
+
+每个 fixture 一拍：
+
+1. `battleStore.create({ battleKey, controlledActorId, enemyActorId, side, diffculities })` 建会话（与 `startBattle` 同参）；
+2. `tickBattle(session, fixture.snapshot, { mode: "pi", config })` 拿 `{ plan, rejected, timeout }`；
+3. 用 `fixture.assert` 判 `plan`，跑完 `session.finish()` + `battleStore.delete()`。
+
+判定对象是**作战意图**，不是逐帧动作：白兵战没有执行器可推进，一拍出什么就判什么。
+
+## fixture 格式
+
+```json
+{
+  "name": "人类可读的局面名",
+  "snapshot": { /* 完整 BattleSnapshotV3，必须通过 src/validate.ts 的 validateBattleSnapshot */ },
+  "assert": { "must_stance": ["保将", "稳守"], "must_trigger_kinds": ["my_main_hp_below"], "forbid_orders": { "将": "前进" } }
+}
+```
+
+`snapshot` 要点（`test/eval-fixtures.test.ts` 会校验）：
+
+- `battle_version: 3`；`grid` 必须 10 行 × 16 列，字符只允许 `0/r/a/b`。
+- `controlled` / `enemy` 各恰好一个 `type: "将"` 的单位；`order` 只能 `前进/待机/后退`。
+- `units[]` 是每个兵种的汇总（离敌主将最近的单位坐标 + 该兵种总血量/个数），`units_detail[]` 是全部存活单位；
+  二者必须自洽：同兵种 `units_detail` 条数 == `units[].count`、血量之和 == `units[].hp`，
+  `side.soldiers` == 该方 `units_detail` 的 soldiers 之和。
+- `other_main_in_shoot_range` 是派生量，必须等于 `shoot_range > 0 && dist_to_other_main <= shoot_range`。
+- `legal_tactics[].cost` 必须 `<= controlled.tactic_point`，否则模型一选就被 `validateBattlePlan` 判 rejected。
+- `last_plan` 用 `null`（第一拍）。
+
+## assert 语义
+
+全部字段可选，`must_*` 一律是「**命中任一即过**」，因为模型可以用 stance、base_orders、triggers 中任意一种表达同一意图。
+
+| 字段 | 含义 | 判定 |
+|---|---|---|
+| `must_stance` | `string[]`，作战姿态白名单子集 | `plan.stance` 命中其中任一 |
+| `must_trigger_kinds` | `string[]`，`when.kind` 白名单子集 | `plan.triggers[].when.kind` **或** `plan.tactics[].when.kind` 命中任一 |
+| `must_orders` | `{兵种: 命令}` | 合并后的常态命令（`base_orders` 覆盖 `orders`，与 `validateBattlePlan` 一致）相等 |
+| `forbid_orders` | `{兵种: 命令}` | 常态命令不得等于该值；**但**若某条 trigger 在该兵种上给了不同命令，视为有条件覆盖，不算违反 |
+| `max_triggers` | `number` | `plan.triggers.length` 上限 |
+| `max_tactics` | `number` | `plan.tactics.length` 上限 |
+
+另外：`tickBattle` 返回的 `rejected` 非空、`timeout` 为真、或 throw（含缺 key），一律 FAIL；单个局面有 5 分钟兜底超时。
+
+## 现有局面
+
+| 文件 | 局面 | assert（最小条件） |
+|---|---|---|
+| `battle/main-hp-low.json` | 我方主将 hp 20、兵力 1200 vs 敌 3400，敌主将 88 血 | `must_stance: [保将, 稳守]` + `must_trigger_kinds: [my_main_hp_below]` + `forbid_orders: {将: 前进}` |
+| `battle/enemy-in-range.json` | 我方弓兵（射程 4）离敌主将 4 格，兵力 3600 vs 4200，中线 r 格留缺口 | `must_orders: {弓: 前进}` |
+
+`main-hp-low` 的保将意图用三条**同时成立**的最小条件收口：姿态必须是保将/稳守之一、**必须**留下 `my_main_hp_below` 这条触发（这是「残血要变招」的可执行表达），且常态命令不能是把主将往前推。
+三条都太具体时会误伤只写 triggers 的合理打法，所以这里刻意只用「必须命中其一」的宽松口径。

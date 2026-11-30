@@ -1,0 +1,242 @@
+{
+  "name": "我方主将残血：兵力劣势，应保将/稳守，不得把主将往前推",
+  "snapshot": {
+    "battle_version": 3,
+    "battle_key": "eval-battle-main-hp-low",
+    "tick": 1,
+    "elapsed_ms": 0,
+    "diffculities": 4,
+    "side": "attacker",
+    "controlled_actor_id": 701,
+    "enemy_actor_id": 801,
+    "turn": 1,
+    "terrain": {
+      "name": "plain",
+      "is_city": false
+    },
+    "grid": {
+      "rows": [
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "width": 16,
+      "height": 10,
+      "legend": "0=可走可射 r=不能走 a=不能射穿 b=都不可"
+    },
+    "controlled": {
+      "name": "曹仁",
+      "hp": 20,
+      "soldiers": 1000,
+      "tactic_point": 10,
+      "buffs": [],
+      "morale": 72,
+      "courage": 70,
+      "lead": 78,
+      "power": 66,
+      "units": [
+        {
+          "type": "将",
+          "hp": 20,
+          "count": 1,
+          "order": "待机",
+          "x": 2,
+          "y": 5,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 11,
+          "other_main_in_shoot_range": false
+        },
+        {
+          "type": "步",
+          "hp": 1200,
+          "count": 3,
+          "order": "前进",
+          "x": 4,
+          "y": 4,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 9,
+          "other_main_in_shoot_range": false
+        }
+      ],
+      "units_detail": [
+        {
+          "type": "将",
+          "x": 2,
+          "y": 5,
+          "hp": 20,
+          "order": "待机",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 0
+        },
+        {
+          "type": "步",
+          "x": 4,
+          "y": 4,
+          "hp": 600,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 400
+        },
+        {
+          "type": "步",
+          "x": 4,
+          "y": 5,
+          "hp": 300,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 300
+        },
+        {
+          "type": "步",
+          "x": 4,
+          "y": 6,
+          "hp": 300,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 300
+        }
+      ]
+    },
+    "enemy": {
+      "name": "夏侯渊",
+      "hp": 88,
+      "soldiers": 3400,
+      "tactic_point": 8,
+      "buffs": [],
+      "morale": 88,
+      "courage": 85,
+      "lead": 82,
+      "power": 90,
+      "units": [
+        {
+          "type": "将",
+          "hp": 88,
+          "count": 1,
+          "order": "前进",
+          "x": 13,
+          "y": 5,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 11,
+          "other_main_in_shoot_range": false
+        },
+        {
+          "type": "骑",
+          "hp": 3200,
+          "count": 2,
+          "order": "前进",
+          "x": 10,
+          "y": 4,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 8,
+          "other_main_in_shoot_range": false
+        },
+        {
+          "type": "步",
+          "hp": 4400,
+          "count": 2,
+          "order": "前进",
+          "x": 10,
+          "y": 6,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 8,
+          "other_main_in_shoot_range": false
+        }
+      ],
+      "units_detail": [
+        {
+          "type": "将",
+          "x": 13,
+          "y": 5,
+          "hp": 88,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 0
+        },
+        {
+          "type": "骑",
+          "x": 10,
+          "y": 4,
+          "hp": 1600,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 800
+        },
+        {
+          "type": "骑",
+          "x": 10,
+          "y": 5,
+          "hp": 1600,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 800
+        },
+        {
+          "type": "步",
+          "x": 10,
+          "y": 6,
+          "hp": 2200,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 900
+        },
+        {
+          "type": "步",
+          "x": 11,
+          "y": 6,
+          "hp": 2200,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 900
+        }
+      ]
+    },
+    "legal_tactics": [
+      {
+        "name": "咒缚",
+        "cost": 3,
+        "rate": 50,
+        "summary": "50% 定住敌主将 3 回合"
+      },
+      {
+        "name": "士气向上",
+        "cost": 8,
+        "rate": 100,
+        "summary": "全体攻击 +5~9"
+      }
+    ],
+    "last_plan": null
+  },
+  "assert": {
+    "must_stance": [
+      "保将",
+      "稳守"
+    ],
+    "must_trigger_kinds": [
+      "my_main_hp_below"
+    ],
+    "forbid_orders": {
+      "将": "前进"
+    }
+  }
+}

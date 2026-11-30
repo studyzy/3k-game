@@ -1,0 +1,275 @@
+{
+  "name": "敌方主将进入我方弓兵射程：兵力不劣，应压上射击",
+  "snapshot": {
+    "battle_version": 3,
+    "battle_key": "eval-battle-enemy-in-range",
+    "tick": 1,
+    "elapsed_ms": 0,
+    "diffculities": 4,
+    "side": "attacker",
+    "controlled_actor_id": 702,
+    "enemy_actor_id": 802,
+    "turn": 1,
+    "terrain": {
+      "name": "plain",
+      "is_city": false
+    },
+    "grid": {
+      "rows": [
+        "0000000rr0000000",
+        "0000000rr0000000",
+        "0000000rr0000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000rr0000000",
+        "0000000rr0000000",
+        "0000000rr0000000",
+        "0000000rr0000000"
+      ],
+      "width": 16,
+      "height": 10,
+      "legend": "0=可走可射 r=不能走 a=不能射穿 b=都不可"
+    },
+    "controlled": {
+      "name": "黄忠",
+      "hp": 92,
+      "soldiers": 3120,
+      "tactic_point": 12,
+      "buffs": [],
+      "morale": 90,
+      "courage": 88,
+      "lead": 80,
+      "power": 92,
+      "units": [
+        {
+          "type": "将",
+          "hp": 92,
+          "count": 1,
+          "order": "待机",
+          "x": 2,
+          "y": 4,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 8,
+          "other_main_in_shoot_range": false
+        },
+        {
+          "type": "弓",
+          "hp": 3600,
+          "count": 3,
+          "order": "待机",
+          "x": 5,
+          "y": 4,
+          "shoot_range": 4,
+          "attack_range": 1,
+          "dist_to_other_main": 4,
+          "other_main_in_shoot_range": true
+        },
+        {
+          "type": "步",
+          "hp": 1200,
+          "count": 2,
+          "order": "待机",
+          "x": 3,
+          "y": 4,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 6,
+          "other_main_in_shoot_range": false
+        }
+      ],
+      "units_detail": [
+        {
+          "type": "将",
+          "x": 2,
+          "y": 4,
+          "hp": 92,
+          "order": "待机",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 0
+        },
+        {
+          "type": "弓",
+          "x": 5,
+          "y": 4,
+          "hp": 1200,
+          "order": "待机",
+          "shoot_range": 4,
+          "attack_range": 1,
+          "soldiers": 640
+        },
+        {
+          "type": "弓",
+          "x": 5,
+          "y": 3,
+          "hp": 1200,
+          "order": "待机",
+          "shoot_range": 4,
+          "attack_range": 1,
+          "soldiers": 640
+        },
+        {
+          "type": "弓",
+          "x": 5,
+          "y": 5,
+          "hp": 1200,
+          "order": "待机",
+          "shoot_range": 4,
+          "attack_range": 1,
+          "soldiers": 640
+        },
+        {
+          "type": "步",
+          "x": 3,
+          "y": 4,
+          "hp": 600,
+          "order": "待机",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 600
+        },
+        {
+          "type": "步",
+          "x": 3,
+          "y": 5,
+          "hp": 600,
+          "order": "待机",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 600
+        }
+      ]
+    },
+    "enemy": {
+      "name": "张辽",
+      "hp": 86,
+      "soldiers": 3600,
+      "tactic_point": 9,
+      "buffs": [],
+      "morale": 76,
+      "courage": 82,
+      "lead": 80,
+      "power": 84,
+      "units": [
+        {
+          "type": "将",
+          "hp": 86,
+          "count": 1,
+          "order": "前进",
+          "x": 9,
+          "y": 4,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 4,
+          "other_main_in_shoot_range": false
+        },
+        {
+          "type": "步",
+          "hp": 3600,
+          "count": 6,
+          "order": "前进",
+          "x": 9,
+          "y": 4,
+          "shoot_range": 0,
+          "attack_range": 1,
+          "dist_to_other_main": 4,
+          "other_main_in_shoot_range": false
+        }
+      ],
+      "units_detail": [
+        {
+          "type": "将",
+          "x": 9,
+          "y": 4,
+          "hp": 86,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 0
+        },
+        {
+          "type": "步",
+          "x": 9,
+          "y": 3,
+          "hp": 800,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 800
+        },
+        {
+          "type": "步",
+          "x": 9,
+          "y": 4,
+          "hp": 500,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 500
+        },
+        {
+          "type": "步",
+          "x": 9,
+          "y": 5,
+          "hp": 800,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 800
+        },
+        {
+          "type": "步",
+          "x": 10,
+          "y": 3,
+          "hp": 500,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 500
+        },
+        {
+          "type": "步",
+          "x": 10,
+          "y": 4,
+          "hp": 500,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 500
+        },
+        {
+          "type": "步",
+          "x": 10,
+          "y": 5,
+          "hp": 500,
+          "order": "前进",
+          "shoot_range": 0,
+          "attack_range": 1,
+          "soldiers": 500
+        }
+      ]
+    },
+    "legal_tactics": [
+      {
+        "name": "强弩",
+        "cost": 7,
+        "rate": 100,
+        "summary": "射程 +2，持续 3 回合"
+      },
+      {
+        "name": "火矢",
+        "cost": 10,
+        "rate": 100,
+        "summary": "射箭攻击 +9~15，持续 4 回合"
+      }
+    ],
+    "last_plan": null
+  },
+  "assert": {
+    "must_orders": {
+      "弓": "前进"
+    }
+  }
+}
