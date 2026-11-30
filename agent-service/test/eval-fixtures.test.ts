@@ -242,13 +242,23 @@ for (const { file, fx } of battleFixtures) {
     for (const s of (a.must_stance as string[] | undefined) ?? []) assert.ok(stanceSet.includes(s), file + " 未知姿态 " + s);
     for (const s of (a.must_trigger_kinds as string[] | undefined) ?? []) assert.ok(kindSet.includes(s), file + " 未知触发 " + s);
 
+    // must_orders 的值可以是单个命令或非空命令数组；forbid_orders 只接受单个命令。
+    const orderList = (k: string, unit: string, v: unknown): string[] => {
+      const list = Array.isArray(v) ? v : [v];
+      assert.ok(list.length > 0, file + " " + k + "[" + unit + "] 不能是空数组");
+      for (const o of list) {
+        assert.ok(typeof o === "string" && orders.includes(o), file + " " + k + "[" + unit + "] 命令非法 " + String(o));
+      }
+      return list as string[];
+    };
     for (const k of ["must_orders", "forbid_orders"]) {
-      const obj = a[k] as Record<string, string> | undefined;
+      const obj = a[k] as Record<string, unknown> | undefined;
       if (obj === undefined) continue;
       assert.equal(typeof obj, "object", k + " 必须是对象");
-      for (const [unit, order] of Object.entries(obj)) {
+      for (const [unit, v] of Object.entries(obj)) {
         assert.ok(alive.has(unit), file + " " + k + " 里的兵种 " + unit + " 我方没有（计划会被判「该兵种已灭」）");
-        assert.ok(orders.includes(order), file + " " + k + "[" + unit + "] 命令非法 " + order);
+        if (k === "forbid_orders") assert.ok(!Array.isArray(v), file + " forbid_orders[" + unit + "] 不接受数组");
+        orderList(k, unit, v);
       }
     }
     for (const k of ["max_triggers", "max_tactics"]) {
@@ -257,10 +267,12 @@ for (const { file, fx } of battleFixtures) {
       assert.ok((a[k] as number) > 0, k + " 必须为正");
     }
     // 同一兵种不得既要求又禁止同一命令。
-    const must = (a.must_orders as Record<string, string> | undefined) ?? {};
+    const must = (a.must_orders as Record<string, unknown> | undefined) ?? {};
     const forbid = (a.forbid_orders as Record<string, string> | undefined) ?? {};
-    for (const [unit, order] of Object.entries(must)) {
-      assert.ok(forbid[unit] !== order, file + " " + unit + "=" + order + " 同时出现在 must_orders 与 forbid_orders");
+    for (const [unit, want] of Object.entries(must)) {
+      const accept = Array.isArray(want) ? (want as string[]) : [want as string];
+      assert.ok(forbid[unit] === undefined || !accept.includes(forbid[unit]),
+        file + " " + unit + "=" + forbid[unit] + " 同时出现在 must_orders 与 forbid_orders");
     }
   });
 }

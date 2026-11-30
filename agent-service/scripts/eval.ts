@@ -47,7 +47,8 @@ interface Fixture {
 interface BattleAssertion {
   must_stance?: string[];
   must_trigger_kinds?: string[];
-  must_orders?: Partial<Record<string, string>>;
+  /** 单个命令，或「可接受命令集合」（数组表示命中其一即通过）。 */
+  must_orders?: Partial<Record<string, string | string[]>>;
   forbid_orders?: Partial<Record<string, string>>;
   max_triggers?: number;
   max_tactics?: number;
@@ -209,9 +210,14 @@ function judgeBattle(assertion: BattleAssertion, plan: BattlePlan): string[] {
     }
   }
 
-  for (const [unit, order] of Object.entries(assertion.must_orders ?? {})) {
-    if (baseOrders[unit as BattleUnitType] !== order) {
-      fail.push("命令不符 " + unit + "=" + order + "  [实际: " + summary + "]");
+  for (const [unit, want] of Object.entries(assertion.must_orders ?? {})) {
+    // want 是数组时表示「命中其一即通过」，单个字符串等价于只有一个候选。
+    const accept = Array.isArray(want) ? want : [want];
+    const actual = baseOrders[unit as BattleUnitType];
+    // undefined 不算命中：模型没给这个兵种的命令，等于没表达该意图。
+    if (actual === undefined || !accept.includes(actual)) {
+      const label = accept.length === 1 ? accept[0] : JSON.stringify(accept) + " 之一";
+      fail.push("命令不符 " + unit + "=" + label + "  [实际: " + summary + "]");
     }
   }
 

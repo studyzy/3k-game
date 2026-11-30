@@ -126,7 +126,7 @@ npm run eval -- --kind battle --runs 3   # 跑 3 次，统计通过率
 {
   "name": "人类可读的局面名",
   "snapshot": { /* 完整 BattleSnapshotV3，必须通过 src/validate.ts 的 validateBattleSnapshot */ },
-  "assert": { "must_stance": ["保将", "稳守"], "must_trigger_kinds": ["my_main_hp_below"], "forbid_orders": { "将": "前进" } }
+  "assert": { "must_orders": { "将": ["待机", "后退"] }, "forbid_orders": { "将": "前进" } }
 }
 ```
 
@@ -149,7 +149,7 @@ npm run eval -- --kind battle --runs 3   # 跑 3 次，统计通过率
 |---|---|---|
 | `must_stance` | `string[]`，作战姿态白名单子集 | `plan.stance` 命中其中任一 |
 | `must_trigger_kinds` | `string[]`，`when.kind` 白名单子集 | `plan.triggers[].when.kind` **或** `plan.tactics[].when.kind` 命中任一 |
-| `must_orders` | `{兵种: 命令}` | 合并后的常态命令（`base_orders` 覆盖 `orders`，与 `validateBattlePlan` 一致）相等 |
+| `must_orders` | `{兵种: 命令 \| 命令[]}` | 合并后的常态命令（`base_orders` 覆盖 `orders`，与 `validateBattlePlan` 一致）命中。值可以是**单个命令**，也可以是**可接受命令集合**（数组，命中其一即过，如 `["待机", "后退"]`）。模型没给该兵种的命令视为不命中 |
 | `forbid_orders` | `{兵种: 命令}` | 常态命令不得等于该值；**但**若某条 trigger 在该兵种上给了不同命令，视为有条件覆盖，不算违反 |
 | `max_triggers` | `number` | `plan.triggers.length` 上限 |
 | `max_tactics` | `number` | `plan.tactics.length` 上限 |
@@ -160,8 +160,12 @@ npm run eval -- --kind battle --runs 3   # 跑 3 次，统计通过率
 
 | 文件 | 局面 | assert（最小条件） |
 |---|---|---|
-| `battle/main-hp-low.json` | 我方主将 hp 20、兵力 1200 vs 敌 3400，敌主将 88 血 | `must_stance: [保将, 稳守]` + `must_trigger_kinds: [my_main_hp_below]` + `forbid_orders: {将: 前进}` |
-| `battle/enemy-in-range.json` | 我方弓兵（射程 4）离敌主将 4 格，兵力 3600 vs 4200，中线 r 格留缺口 | `must_orders: {弓: 前进}` |
+| `battle/main-hp-low.json` | 我方主将 hp 20、兵力 1200 vs 敌 3400，敌主将 88 血 | `must_orders: {将: [待机, 后退]}` + `forbid_orders: {将: 前进}` |
+| `battle/enemy-in-range.json` | 我方弓兵（射程 4）离敌主将 4 格，兵力 3600 vs 4200，中线 r 格留缺口 | `must_orders: {弓: [前进, 待机]}` + `forbid_orders: {弓: 后退}` |
 
-`main-hp-low` 的保将意图用三条**同时成立**的最小条件收口：姿态必须是保将/稳守之一、**必须**留下 `my_main_hp_below` 这条触发（这是「残血要变招」的可执行表达），且常态命令不能是把主将往前推。
-三条都太具体时会误伤只写 triggers 的合理打法，所以这里刻意只用「必须命中其一」的宽松口径。
+两个局面都只断言**最小可执行条件**：`main-hp-low` 保将只要求主将别往前推（待机或后退都行），不再强制 stance 或 `my_main_hp_below` 触发——只给 `base_orders` 也是合理打法；
+`enemy-in-range` 已在射程内，压上或原地射击都对，只有后退是错的。断言过窄会把好打法判成失败，过宽又没有区分度，所以用「可接受命令集合 + 禁止项」收口。
+
+## 已知局限
+
+- **`eval/war` 的 fixture 尚未按新的 briefing / `move_to` 契约刷新**：当前只能作回归参照（看模型动作有没有明显退化），**不能当作提示词质量闸门**，也不能用它的通过率判断提示词改动的好坏。刷新前请以 `eval/battle` 与 `npm test` 的契约测试为准。

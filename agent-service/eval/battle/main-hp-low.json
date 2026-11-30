@@ -228,13 +228,12 @@
     "last_plan": null
   },
   "assert": {
-    "must_stance": [
-      "保将",
-      "稳守"
-    ],
-    "must_trigger_kinds": [
-      "my_main_hp_below"
-    ],
+    "must_orders": {
+      "将": [
+        "待机",
+        "后退"
+      ]
+    },
     "forbid_orders": {
       "将": "前进"
     }
