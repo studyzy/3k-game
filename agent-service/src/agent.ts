@@ -653,7 +653,16 @@ async function piTurn(
     },
     finishTurn: async () => {
       if (state.ended) return { action: "end" };
-      if (counters.turns >= budget.max_turns) return { action: "end" };
+      // 额度用尽属于「正常收尾」而不是失败：动作已经合法执行过，
+      // 若在这里不 finish，prompt() 返回后会走 422，整回合剩余全部回退 hard。
+      if (state.executed >= budget.max_actions) {
+        session.finish("动作额度用尽，自动结束本回合");
+        return { action: "end" };
+      }
+      if (counters.turns >= budget.max_turns) {
+        session.finish("轮次额度用尽，自动结束本回合");
+        return { action: "end" };
+      }
       return undefined;
     },
   });

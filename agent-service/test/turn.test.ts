@@ -309,7 +309,7 @@ test("反应式：Godot 提前回传的结果按 seq 精确匹配，不会串线
   assert.equal(a2.action.seq, a1.action.seq + 1);
 });
 
-test("max_actions 预算：超出后 loop 终止，会话结束", async () => {
+test("max_actions 预算用尽：自动正常结束，不判失败", async () => {
   const req = sampleRequest({ diffculities: 4, budget: { max_actions: 2 } });
   const { session } = openWith(
     (ctx) => (ctx.callIndex < 10 ? toolCallMove() : calls(toolCall("end", { reason: "x" }))),
@@ -320,10 +320,25 @@ test("max_actions 预算：超出后 loop 终止，会话结束", async () => {
     assert.equal(r.type, "action");
     session.submitResult(r.action.seq, toolResult(r.action.seq, r.action.action));
   }
-  // 预算耗尽：loop 被截断，没有 end → 失败路径
+  // 预算耗尽：已执行的动作保留，正常收尾，不能判失败（否则整回合回退 hard）
   const done = await takeAction(session);
-  assert.ok(done.type === "error" || done.type === "end", `预算耗尽应终止会话，实际 ${done.type}`);
+  assert.equal(done.type, "end", "额度用尽应正常收尾，不能走 422 回退");
+  assert.equal(session.finished, true);
+  assert.match(done.reason ?? "", /动作额度用尽/);
   assert.ok(session.actions.length <= 2, `实际执行 ${session.actions.length} 个动作，超出预算`);
+});
+
+test("max_turns 预算用尽：自动正常结束，不判失败", async () => {
+  const req = sampleRequest({ diffculities: 4, budget: { max_turns: 1 } });
+  const { session } = openWith((ctx) => (ctx.callIndex < 5 ? toolCallMove() : calls(toolCall("end", { reason: "x" }))), req);
+  const a1 = await takeAction(session);
+  assert.equal(a1.type, "action");
+  session.submitResult(a1.action.seq, toolResult(a1.action.seq, a1.action.action));
+  const done = await takeAction(session);
+  assert.equal(done.type, "end", "轮次额度用尽应正常收尾，不能走 422 回退");
+  assert.equal(session.finished, true);
+  assert.match(done.reason ?? "", /轮次额度用尽/);
+  assert.equal(session.actions.length, 1);
 });
 
 test("只读工具不占 max_tool_calls：批量侦察后仍能执行动作", async () => {
