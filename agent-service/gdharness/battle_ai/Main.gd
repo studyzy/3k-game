@@ -6,6 +6,7 @@ const TIMEOUT_MS := 20000
 const FALLBACK_LINGER_MS := 1200
 # 故意用短路径：GlobalStub 按传入路径缓存，与真实 Global.load_script 同款。
 const AGENT_SCRIPT := "BattleAgent.gd"
+const INTENT_KEY := "白兵.AI意图.12"
 
 var _agent = null
 var _bf = null
@@ -16,7 +17,8 @@ var _printed_orders := false
 var _printed_tick := 0
 var _printed_count := 0
 var _printed_paused := false
-var _last_plan_json := ""
+var _printed_gap := false
+var _intent = null
 var _local_at := -1
 var _started_ms := 0
 var _tick_calls := 0
@@ -27,21 +29,14 @@ func _ready():
 	if _scenario == "":
 		_scenario = "orders"
 	match _scenario:
-		"tactic", "tactic_applied", "flow_busy":
+		"intent":
 			StaticManager.TACTICS = {"强弩": {"消耗": 7}}
 			DataManager.env["白兵战-当前步骤"] = 4
-		"queue_ttl":
-			# 步骤 2 不是用计安全点：计策会一直排队，直到 TTL 到期被拒。
-			StaticManager.TACTICS = {"强弩": {"消耗": 7}}
-			DataManager.env["白兵战-当前步骤"] = 2
 		"paused":
 			SceneManager.current_scene().battle_state.visible = true
-	# flow_busy：引擎里已有流程占着，入队必须被挡在 add_flow 之前。
-	# tactic_applied：add_flow 模拟引擎副作用，验证「施计后核对」能判成 applied。
+	# flow_busy：引擎里已有流程占着（旧实现在此排队 add_flow，现在只写意图、不碰 flow）。
 	if _scenario == "flow_busy":
 		FlowManager.busy = true
-	elif _scenario == "tactic_applied":
-		FlowManager.apply_tactic = true
 
 	var BF = load("res://stubs/FakeBattleFight.gd")
 	var WA = load("res://stubs/FakeWarActor.gd")
@@ -128,10 +123,6 @@ func _process(_delta):
 	if _scenario == "paused":
 		_track_paused()
 		return
-	if _scenario == "queue_ttl":
-		# 只等排队超时，不看 orders（否则第一拍就退出）。
-		_track_last_plan()
-		return
 	if _scenario == "fallback_410" or _scenario == "fallback_422":
 		_track_fallback()
 		return
@@ -149,24 +140,18 @@ func _process(_delta):
 			# 等到第二拍回包落地再退：差分成立（不再 set_unit_state）时落子数应停在 4。
 			if _agent._tick >= 2 and not _agent.is_busy():
 				_finish()
-		"tactic":
-			if FlowManager.flows.has("before_AI_tactic"):
-				print("BATTLE_TACTIC_FLOW=before_AI_tactic")
-				_finish()
-		"tactic_applied":
-			if _tactic_status() == "applied":
-				print("BATTLE_TACTIC_APPLIED=applied")
-				_finish()
-		"flow_busy":
-			if _agent._tactic_queue != null:
-				print("BATTLE_FLOWS=", to_json(FlowManager.flows))
-				print("BATTLE_FLOW_BUSY=queued")
-				_finish()
+		"intent":
+			# 计策由意图执行层施放：BattleAgent 只负责把计划写成「白兵.AI意图」。
+			_track_intent()
 	return
 
 # 拍号变化时带上落子数；落子数后来变了（回包落地）也补打一次，便于断言差分。
 func _track_tick():
 	var count = _bf.order_calls.size()
+	# 事件驱动节奏：第二次请求时刻与上次成功应用计划的间隔不应小于 MIN_GAP_MS。
+	if _printed_tick > 0 and not _printed_gap and int(_agent._tick) != _printed_tick:
+		_printed_gap = true
+		print("BATTLE_GAP=", OS.get_ticks_msec() - int(_agent._last_tick_at))
 	if int(_agent._tick) != _printed_tick:
 		_printed_tick = int(_agent._tick)
 		print("BATTLE_TICK=", _printed_tick)
@@ -188,23 +173,17 @@ func _track_paused():
 	_finish()
 	return
 
-func _tactic_status() -> String:
-	if _agent._last_plan == null:
-		return ""
-	return str(_agent._last_plan.get("tactic_status", ""))
-
-# 用计排队超时：_last_plan 在到期那一帧被就地改写，逐帧比对即可第一时间看到。
-func _track_last_plan():
-	var plan = _agent._last_plan
-	if plan == null:
+# Agent 退出时 quit 会先清 env，这里把意图值另存一份应急。
+func _track_intent():
+	var intent = DataManager.env.get(INTENT_KEY, null)
+	if typeof(intent) == TYPE_DICTIONARY and bool(intent.get("set", false)):
+		_intent = intent
+	if typeof(intent) != TYPE_DICTIONARY or not bool(intent.get("set", false)):
 		return
-	var txt = to_json(plan)
-	if txt == _last_plan_json:
-		return
-	_last_plan_json = txt
-	print("BATTLE_LAST_PLAN=", txt)
-	if str(plan.get("reason", "")).find("用计排队超时") >= 0:
-		_finish()
+	print("BATTLE_INTENT=", to_json(intent))
+	print("BATTLE_FLOWS=", to_json(FlowManager.flows))
+	print("BATTLE_INTENT_DONE=True")
+	_finish()
 	return
 
 func _track_fallback():
